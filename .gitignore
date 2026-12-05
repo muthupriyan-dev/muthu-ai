@@ -1,0 +1,7 @@
+models/*.gguf
+logs/*
+!logs/.gitkeep
+config/user_settings.json
+__pycache__/
+*.pyc
+tools/

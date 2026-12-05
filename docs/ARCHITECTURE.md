@@ -1,0 +1,45 @@
+# MUTHU AI - Architecture & Analysis (Phase 1)
+
+## Pipeline
+hotkey -> screen_scanner (capture + OCR) -> instruction_detector (<<< >>>)
+-> ai_engine (llama.cpp, JSON only) -> action_planner (schema validation)
+-> safety (path/permission checks) -> action_executor -> ui + logs
+
+The LLM never runs shell commands. It only returns JSON like
+{"action":"create_file","args":{...}}; each action is validated, then run by a fixed tool.
+
+## Technical limitations (honest list)
+- OCR is imperfect: "<<<" / ">>>" may be misread. Detector must tolerate (e.g. "<<" / "«") and reject malformed input.
+- Small local models (1.5B-3B) make mistakes in code and JSON. Use grammar-constrained JSON output and retry.
+- Linux Wayland blocks global hotkeys and screen capture: X11 session needed.
+- macOS requires Screen Recording + Accessibility permissions (future platform, untested).
+- Windows: global hotkeys can fail inside elevated/admin windows unless MUTHU AI also runs elevated.
+- No single binary runs everywhere: separate llama.cpp / Tesseract builds per OS.
+- Prompt injection: text on screen is untrusted. Only text inside <<< >>> is used, and every action is still validated.
+- Typing at the cursor requires the target window to keep focus.
+
+## 16 GB USB storage budget (usable ~14.5 GiB)
+| Item | Approx size |
+|---|---|
+| Qwen2.5-Coder 1.5B Q4_K_M | 1.1 GB |
+| Qwen2.5-Coder 3B Q4_K_M | 2.0 GB |
+| Qwen2.5-Coder 7B Q4_K_M | 4.7 GB |
+| llama.cpp builds (Win/Linux/mac) | ~0.3 GB |
+| Tesseract + eng data (Win portable) | ~0.2 GB |
+| Python runtime + wheels (PySide6, OpenCV) | ~1.2 GB |
+| App code, docs, logs | <0.1 GB |
+| **Total** | **~9.6 GB** |
+| Free reserve (logs, workspace, flash wear) | ~4.9 GB |
+
+Format the USB as **exFAT** (FAT32 cannot store files over 4 GB). Sizes are estimates; verify on download.
+
+## Model choice by FREE RAM
+Required = file size x 1.3 + 1 GB.
+- 7B Q4: ~7.1 GB free (8 GB+ machines)
+- 3B Q4: ~3.6 GB free (4-6 GB machines)
+- 1.5B Q4: ~2.4 GB free (low-end)
+Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
+
+## Phase status
+- Phase 1 (architecture, environment detection, model selector): done, 9 unit tests pass on Linux.
+- Not yet tested: real LLM, GUI, hotkeys, Windows/macOS.
