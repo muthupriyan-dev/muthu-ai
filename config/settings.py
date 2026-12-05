@@ -14,6 +14,11 @@ DEFAULTS = {
     "logs_dir": "logs",
     "allowed_delete_dirs": ["workspace"],
     "auto_execute": True,
+    "ai_backend": "auto",              # auto | server | python
+    "ai_n_ctx": None,                  # None = pick from free RAM
+    "ai_temperature": 0.1,
+    "ai_max_tokens": 512,
+    "ai_load_timeout": 180,
     "max_instruction_chars": 500,
     "max_instructions_per_scan": 5,
     "duplicate_window_seconds": None,   # None = remember for the whole session

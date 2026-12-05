@@ -47,4 +47,11 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
 - Phase 3 (<<< >>> detection, malformed handling, duplicate prevention): done. 23 tests pass, including
   rendered-image -> OCR -> detector end to end. Accepts spaced/guillemet delimiters; rejects bare << / >>
   (C++ and Python REPL text). Duplicate key ignores OCR noise but keeps a.txt vs b.txt distinct.
+- Phase 4 (local AI): code done. LlamaServerEngine runs the prebuilt `llama-server` on 127.0.0.1 only,
+  streams tokens, supports emergency-stop cancel (even before the first token), JSON-schema output with
+  fallback + `extract_json` recovery, clear errors (missing binary/model, crash log, load timeout, no exec
+  permission). Tested against a TEST-ONLY fake server that speaks the same HTTP protocol (19 tests).
+  llama-cpp-python backend is written but NOT tested (package not installable here).
+- NOT verified: real model output quality/speed, real llama-server flags on your build, JSON-schema
+  support in your llama.cpp version (fallback exists). Use `python app.py --ai-test "..."` on your PC.
 - Not yet tested: live screen capture (mss not installed in sandbox), real LLM, GUI, hotkeys, Windows/macOS.
