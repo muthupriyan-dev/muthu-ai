@@ -54,4 +54,10 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
   llama-cpp-python backend is written but NOT tested (package not installable here).
 - NOT verified: real model output quality/speed, real llama-server flags on your build, JSON-schema
   support in your llama.cpp version (fallback exists). Use `python app.py --ai-test "..."` on your PC.
+- Phase 5 (action planning): code done. 9 whitelisted tools only (no shell). The model gets the instruction
+  inside <request> tags (tag break-out stripped) plus a JSON schema; output is strictly validated (unknown
+  tools/args, wrong types, oversize values, '..' paths, bad expressions rejected). Invalid output gets ONE
+  retry with the error fed back. Code is generated in a second free-text call (no JSON escaping problems).
+  Destructive actions are flagged for Phase 6 confirmation. 32 tests with a scripted TEST-ONLY engine.
+- NOT verified: how well a real 1.5B-3B model follows the prompt/schema. Try `python app.py --plan "..."` on a PC.
 - Not yet tested: live screen capture (mss not installed in sandbox), real LLM, GUI, hotkeys, Windows/macOS.

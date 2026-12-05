@@ -1,4 +1,4 @@
 # MUTHU AI - Your Intelligence. Your USB. No Internet.
-Phases 1-4 complete (env check, screen capture + OCR, <<< >>> detection, local AI engine). Run: `python app.py --check`
+Phases 1-5 complete (env check, OCR, <<< >>> detection, local AI engine, action planning). Run: `python app.py --check`
 Tests: `python -m unittest discover -s tests -t .`
 See docs/ARCHITECTURE.md.

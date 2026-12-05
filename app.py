@@ -6,11 +6,13 @@ from ai_engine import model_selector
 from ai_engine import factory
 from ai_engine.base import AIError
 from ai_engine.json_utils import extract_json
+from action_planner.planner import ActionPlanner, PlanError
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="MUTHU AI")
     ap.add_argument("--check", action="store_true", help="Run system compatibility check")
     ap.add_argument("--ai-test", metavar="PROMPT", help="Load the local model and answer PROMPT (real inference test)")
+    ap.add_argument("--plan", metavar="INSTRUCTION", help="Plan actions for INSTRUCTION with the local model (nothing is executed)")
     ap.add_argument("--json", action="store_true", help="Output JSON")
     args = ap.parse_args(argv)
     cfg = settings.load()
@@ -36,7 +38,29 @@ def main(argv=None):
             print("WARNING:", w)
     if args.ai_test:
         return run_ai_test(cfg, report, args.ai_test)
+    if args.plan:
+        return run_plan(cfg, report, args.plan)
     return 0
+
+def run_plan(cfg, report, instruction):
+    try:
+        engine, model, backend = factory.create_engine(settings.APP_ROOT, cfg, report["ram_available_gb"], report["cpu_cores"])
+        print(f"Loading {model['id']} via {backend} ...")
+        engine.load()
+        try:
+            plan = ActionPlanner(engine, cfg["plan_max_actions"], cfg["ai_max_tokens"], cfg["ai_code_max_tokens"],
+                                 cfg["ai_temperature"]).plan(instruction)
+        finally:
+            engine.unload()
+        print("SUMMARY:", plan.summary)
+        for a in plan.actions:
+            print(" -", a["action"], a["args"], "(needs confirmation)" if a["destructive"] else "")
+        if not plan.actions:
+            print(" (no actions)")
+        return 0
+    except (AIError, PlanError) as e:
+        print("PLAN ERROR:", e)
+        return 2
 
 def run_ai_test(cfg, report, prompt):
     schema = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}

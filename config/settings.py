@@ -18,6 +18,8 @@ DEFAULTS = {
     "ai_n_ctx": None,                  # None = pick from free RAM
     "ai_temperature": 0.1,
     "ai_max_tokens": 512,
+    "ai_code_max_tokens": 1024,
+    "plan_max_actions": 8,
     "ai_load_timeout": 180,
     "max_instruction_chars": 500,
     "max_instructions_per_scan": 5,
