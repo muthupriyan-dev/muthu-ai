@@ -14,6 +14,9 @@ DEFAULTS = {
     "logs_dir": "logs",
     "allowed_delete_dirs": ["workspace"],
     "auto_execute": True,
+    "max_instruction_chars": 500,
+    "max_instructions_per_scan": 5,
+    "duplicate_window_seconds": None,   # None = remember for the whole session
 }
 
 def load(path=None):

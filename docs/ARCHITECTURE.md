@@ -44,4 +44,7 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
 - Phase 1 (architecture, environment detection, model selector): done, 9 unit tests pass on Linux.
 - Phase 2 (screen capture, preprocess, Tesseract OCR): code done. Tested on rendered images only
   (light theme, dark theme, small font, blank screen, missing-Tesseract error): 7 tests pass on Linux.
+- Phase 3 (<<< >>> detection, malformed handling, duplicate prevention): done. 23 tests pass, including
+  rendered-image -> OCR -> detector end to end. Accepts spaced/guillemet delimiters; rejects bare << / >>
+  (C++ and Python REPL text). Duplicate key ignores OCR noise but keeps a.txt vs b.txt distinct.
 - Not yet tested: live screen capture (mss not installed in sandbox), real LLM, GUI, hotkeys, Windows/macOS.
