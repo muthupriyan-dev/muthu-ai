@@ -7,8 +7,6 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 DEFAULTS = {
     "hotkey": "ctrl+alt+m",
     "emergency_stop_hotkey": "ctrl+alt+x",
-    "delimiter_open": "<<<",
-    "delimiter_close": ">>>",
     "model_override": None,        # e.g. "qwen2.5-coder-3b-q4"
     "models_dir": "models",
     "logs_dir": "logs",
@@ -25,6 +23,7 @@ DEFAULTS = {
     "backup_before_destructive": True,      # copy file to backups/ before delete/overwrite/replace
     "backup_dir": "backups",
     "backup_max_bytes": 5000000,
+    "backup_keep": 100,                     # keep only the newest N backups in backup_dir
     "confirm_type_text": False,             # True = ask before every type_text
     "capture_monitor": 0,                   # 0 = all screens, 1..n = one monitor
     "typing_backend": "auto",               # auto | pynput | pyautogui
@@ -47,14 +46,63 @@ DEFAULTS = {
     "duplicate_window_seconds": None,   # None = remember for the whole session
 }
 
+# ---- validation: a typo in a SAFETY setting must never be silently ignored -------------------------
+_ENUMS = {"service_confirm": {"deny", "console"}, "typing_backend": {"auto", "pynput", "pyautogui"},
+          "ai_backend": {"auto", "server", "python"}}
+_OPTIONAL_TYPES = {"model_override": str, "ai_n_ctx": int, "duplicate_window_seconds": (int, float)}
+_POSITIVE = {"max_file_bytes", "max_read_bytes", "max_read_chars", "max_search_results", "backup_max_bytes",
+             "backup_keep", "confirm_timeout_seconds", "ui_log_lines", "ai_max_tokens", "ai_code_max_tokens",
+             "plan_max_actions", "ai_load_timeout", "max_instruction_chars", "max_instructions_per_scan"}
+LAST_WARNINGS = []
+
+def _type_ok(value, expected):
+    if expected is bool:
+        return isinstance(value, bool)
+    if expected in (int, float, (int, float)):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, expected)
+
+def check_user_settings(user):
+    """Returns (errors, warnings) for a dict read from user_settings.json."""
+    import difflib
+    errors, warnings = [], []
+    for key, value in user.items():
+        if key not in DEFAULTS:
+            hint = difflib.get_close_matches(key, DEFAULTS, n=1)
+            warnings.append(f"Unknown setting '{key}' is ignored" + (f" (did you mean '{hint[0]}'?)" if hint else "."))
+            continue
+        default = DEFAULTS[key]
+        expected = _OPTIONAL_TYPES.get(key) if default is None else type(default)
+        if value is None and default is None:
+            continue
+        if not _type_ok(value, expected):
+            names = " or ".join(t.__name__ for t in (expected if isinstance(expected, tuple) else (expected,)))
+            errors.append(f"'{key}' must be {names}, not {type(value).__name__} ({value!r}).")
+            continue
+        if isinstance(default, list) and not all(isinstance(x, str) for x in value):
+            errors.append(f"'{key}' must be a list of text values.")
+        if key in _ENUMS and value not in _ENUMS[key]:
+            errors.append(f"'{key}' must be one of {sorted(_ENUMS[key])}, not {value!r}.")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if value < 0 or (key in _POSITIVE and value == 0):
+                errors.append(f"'{key}' must be {'greater than 0' if key in _POSITIVE else '0 or more'}, not {value}.")
+    return errors, warnings
+
 def load(path=None):
     path = Path(path) if path else APP_ROOT / "config" / "user_settings.json"
     cfg = dict(DEFAULTS)
     if path.exists():
         try:
-            cfg.update(json.loads(path.read_text(encoding="utf-8")))
+            user = json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError) as e:
             raise ValueError(f"Bad settings file {path}: {e}")
+        if not isinstance(user, dict):
+            raise ValueError(f"Bad settings file {path}: the top level must be a JSON object {{ ... }}.")
+        errors, warnings = check_user_settings(user)
+        LAST_WARNINGS[:] = warnings
+        if errors:
+            raise ValueError(f"Bad settings in {path}:\n  " + "\n  ".join(errors))
+        cfg.update(user)
     if os.environ.get("MUTHU_PORTABLE") == "1" and not cfg.get("portable_allow_host_folders"):
         cfg["home_folders"] = []           # never touch the host PC's Desktop/Documents/Downloads by default
     return cfg

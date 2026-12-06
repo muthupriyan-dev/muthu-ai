@@ -13,7 +13,7 @@ from safety import (PathPolicy, SafetyError, ConfirmRequest, deny_all, calculate
 DEFAULTS = {
     "max_file_bytes": 1_000_000, "max_read_bytes": 1_000_000, "max_read_chars": 20000,
     "max_search_results": 25, "backup_before_destructive": True, "backup_dir": "backups",
-    "backup_max_bytes": 5_000_000, "confirm_type_text": False, "auto_execute": True,
+    "backup_max_bytes": 5_000_000, "backup_keep": 100, "confirm_type_text": False, "auto_execute": True,
 }
 _SEARCH_MAX_ENTRIES, _SEARCH_MAX_SECONDS = 50_000, 10.0
 
@@ -155,7 +155,17 @@ class ActionExecutor:
         while dest.exists():
             dest = folder / f"{time.strftime('%Y%m%d-%H%M%S')}_{n}_{Path(real).name}"; n += 1
         shutil.copy2(real, dest)
+        self._prune_backups(folder)
         return dest
+
+    def _prune_backups(self, folder):
+        """Keep the USB from filling up: only the newest `backup_keep` backups stay."""
+        try:
+            files = sorted((f for f in Path(folder).iterdir() if f.is_file()), key=lambda f: (f.stat().st_mtime_ns, f.name))
+            for old in files[: max(0, len(files) - int(self.cfg["backup_keep"]))]:
+                old.unlink()
+        except OSError:
+            pass
 
     def _backup_note(self, dest):
         return f" Backup: {self._show(dest) if dest else 'none (disabled or file too large)'}."

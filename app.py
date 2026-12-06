@@ -1,6 +1,7 @@
 """MUTHU AI entry point. Phase 1: environment + model check (CLI)."""
 import argparse, json, sys
 from config import settings
+from core.version import __version__
 from core import system_check
 from ai_engine import model_selector
 from ai_engine import factory
@@ -24,8 +25,15 @@ def main(argv=None):
     ap.add_argument("--ui", action="store_true", help="Open the MUTHU AI window (needs PySide6 and a desktop)")
     ap.add_argument("--service", action="store_true", help="Hotkey mode: ctrl+alt+m scans the screen, ctrl+alt+x stops (keys are in settings)")
     ap.add_argument("--json", action="store_true", help="Output JSON")
+    ap.add_argument("--version", action="version", version=f"MUTHU AI {__version__}")
     args = ap.parse_args(argv)
-    cfg = settings.load()
+    try:
+        cfg = settings.load()
+    except ValueError as e:
+        print("SETTINGS ERROR:", e)
+        return 2
+    for w in settings.LAST_WARNINGS:
+        print("SETTINGS WARNING:", w)
     report = system_check.build_report(settings.APP_ROOT)
     model, reason = model_selector.select_model(
         report["ram_available_gb"], settings.APP_ROOT / cfg["models_dir"], cfg["model_override"])

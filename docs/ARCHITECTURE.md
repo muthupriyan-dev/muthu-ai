@@ -109,3 +109,9 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
   Setup guide: docs/USB_SETUP.md. 34 tests (the .sh launcher is really executed in them).
 - NOT verified: the .bat and .command on real Windows/macOS, usb_prepare.py against the real package index
   (only the pip commands are tested), embeddable Python + PySide6 on a real Windows PC.
+- Phase 10 (final testing + docs): `tests/test_phase10.py` has full-chain tests: a real screenshot -> real Tesseract -> real
+  detector -> the REAL llama-server HTTP protocol (a scripted fake server) -> planner -> safety -> executor -> files, including a
+  hostile screen text and a garbage model reply. `release_check.py` = automated gates (no .pyc, no personal data, no secrets/emails,
+  launcher line endings, version = changelog, docs present, every setting documented, no 3.10+ syntax, all tests). Settings are
+  validated (wrong type/value = stop with a message; unknown key = warning + "did you mean"); dead settings removed; backups pruned.
+  Docs: USER_GUIDE, SETTINGS, SECURITY, TROUBLESHOOTING, RELEASE_CHECKLIST. Version 0.10.0 (1.0.0 only after the real-PC checklist).
