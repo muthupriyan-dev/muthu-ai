@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # MUTHU AI portable launcher (Linux / macOS). Run with:  bash start_muthu_ai.sh
 # (USB drives formatted exFAT/FAT have no execute bit, so "bash" in front is the reliable way.)
-cd "$(dirname "$0")" || exit 1
+SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+cd "$SCRIPT_DIR" || exit 1
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 MUTHU_PORTABLE=1
 
 PY=""
