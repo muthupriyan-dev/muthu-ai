@@ -1,5 +1,5 @@
 """Portable settings: every path is relative to the USB app root."""
-import json
+import json, os
 from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +30,7 @@ DEFAULTS = {
     "typing_backend": "auto",               # auto | pynput | pyautogui
     "typing_interval": 0.005,               # seconds per character
     "typing_start_delay": 0.6,              # lets you release the hotkey before typing starts
+    "portable_allow_host_folders": False,   # launched from the USB: False = only the USB's workspace/ is usable
     "confirm_timeout_seconds": 60,          # UI: no answer in this time = DENY
     "ui_log_lines": 500,
     "service_confirm": "deny",              # hotkey mode: "deny" (safe until the Phase 8 UI) | "console"
@@ -54,4 +55,6 @@ def load(path=None):
             cfg.update(json.loads(path.read_text(encoding="utf-8")))
         except (json.JSONDecodeError, OSError) as e:
             raise ValueError(f"Bad settings file {path}: {e}")
+    if os.environ.get("MUTHU_PORTABLE") == "1" and not cfg.get("portable_allow_host_folders"):
+        cfg["home_folders"] = []           # never touch the host PC's Desktop/Documents/Downloads by default
     return cfg

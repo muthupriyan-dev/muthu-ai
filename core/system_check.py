@@ -64,10 +64,11 @@ def get_filesystem(path):
     try:
         if platform.system() == "Linux":
             best, fs = "", "unknown"
-            for line in open("/proc/mounts"):
-                dev, mnt, typ = line.split()[:3]
-                if path.startswith(mnt) and len(mnt) > len(best):
-                    best, fs = mnt, typ
+            with open("/proc/mounts") as f:
+                for line in f:
+                    dev, mnt, typ = line.split()[:3]
+                    if path.startswith(mnt) and len(mnt) > len(best):
+                        best, fs = mnt, typ
             return fs
         if platform.system() == "Windows":
             import ctypes

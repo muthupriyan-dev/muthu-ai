@@ -1,0 +1,10 @@
+# What the USB really needs (installed into tools/site-packages/<os>-py<ver>/ by usb_prepare.py)
+numpy
+opencv-python-headless
+Pillow
+mss
+pytesseract
+psutil
+pynput
+PySide6-Essentials
+# Optional, not installed by usb_prepare.py: llama-cpp-python (needs a compiler; llama-server is the recommended backend)

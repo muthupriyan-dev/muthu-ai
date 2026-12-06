@@ -99,3 +99,13 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
   Bug found by tests and fixed: emergency stop during a confirmation was reported as "failed" instead of "stopped".
 - 26 tests for Phase 8. The Qt layer is only smoke-tested against a FAKE PySide6 (tests/fake_pyside.py): that proves
   our wiring and logic, NOT that the real Qt calls are right. First run on a real PC with PySide6 may need small fixes.
+- Phase 9 (USB launchers): code done. `Start_MUTHU_AI.bat` (Windows), `start_muthu_ai.sh` (Linux/macOS),
+  `Start_MUTHU_AI.command` (macOS) only find a Python (tools/python first) and run `launch.py`; all logic is testable
+  Python in `core/launcher.py`: packages from `tools/site-packages/<os>-py<ver>/`, tools/tesseract + tools/llama.cpp on PATH
+  for this process only, readiness checks with a plain fix for every gap, a small menu (window / hotkey mode / check).
+  PORTABLE MODE (set by the launchers via MUTHU_PORTABLE=1): host Desktop/Documents/Downloads are OFF, only the USB's
+  workspace/ is usable, unless `"portable_allow_host_folders": true`. `usb_prepare.py` (run once with internet) installs
+  the packages for each OS onto the USB (`requirements-usb.txt`). `.gitattributes` keeps .bat=CRLF and .sh=LF.
+  Setup guide: docs/USB_SETUP.md. 34 tests (the .sh launcher is really executed in them).
+- NOT verified: the .bat and .command on real Windows/macOS, usb_prepare.py against the real package index
+  (only the pip commands are tested), embeddable Python + PySide6 on a real Windows PC.
