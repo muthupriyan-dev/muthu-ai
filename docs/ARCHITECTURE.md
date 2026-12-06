@@ -61,3 +61,16 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
   Destructive actions are flagged for Phase 6 confirmation. 32 tests with a scripted TEST-ONLY engine.
 - NOT verified: how well a real 1.5B-3B model follows the prompt/schema. Try `python app.py --plan "..."` on a PC.
 - Not yet tested: live screen capture (mss not installed in sandbox), real LLM, GUI, hotkeys, Windows/macOS.
+- Phase 6 (safety + executor): code done. `safety/` = path policy, safe calculator, confirmation, audit log;
+  `action_executor/` = runs the 9 tools. Fail-closed: paths only inside permitted folders (workspace/ +
+  Desktop/Documents/Downloads + folders you add), symlinks resolved first, '..'/UNC/':'/reserved names rejected,
+  app files + secrets (.ssh, .env, *.pem ...) protected, .exe/.bat/.ps1 etc. never written, delete only inside
+  workspace/ and only real files. Destructive actions (delete, overwrite, replace, generate_code over an existing
+  file) ask first; default answer is NO; the target is re-checked after you say yes (file changed/symlink swapped =
+  abort). Originals are copied to backups/ first. A plan stops at the first block/decline/error/emergency stop.
+  Calculator is an own parser (no eval; ** and // rejected). type_text refuses control characters.
+  55 unit tests (+ mutation-checked: removing symlink resolution or confirmation makes tests fail).
+- NOT verified: Windows paths on real Windows (checks are tested lexically on Linux), exFAT USB quirks,
+  type_text (needs Phase 7 typer), generate_code with a real model.
+- KNOWN RISK: type_text sends keystrokes to whatever window has focus. If that is a terminal, a typed newline = Enter.
+  Set "confirm_type_text": true in config/user_settings.json to be asked every time.

@@ -5,3 +5,6 @@ config/user_settings.json
 __pycache__/
 *.pyc
 tools/
+backups/
+workspace/*
+!workspace/.gitkeep

@@ -12,7 +12,20 @@ DEFAULTS = {
     "model_override": None,        # e.g. "qwen2.5-coder-3b-q4"
     "models_dir": "models",
     "logs_dir": "logs",
-    "allowed_delete_dirs": ["workspace"],
+    "allowed_delete_dirs": ["workspace"],   # delete_file works ONLY inside these (relative to app root)
+    "workspace_dir": "workspace",           # default place for relative paths (relative to app root)
+    "home_folders": ["Desktop", "Documents", "Downloads"],   # permitted folders under the user's home
+    "extra_permitted_dirs": [],             # extra absolute folders the user explicitly allows
+    "blocked_extensions": [".exe", ".dll", ".bat", ".cmd", ".com", ".scr", ".msi", ".lnk",
+                           ".vbs", ".vbe", ".reg", ".sys", ".ps1", ".jar"],
+    "max_file_bytes": 1000000,              # biggest file MUTHU AI will write/edit
+    "max_read_bytes": 1000000,              # biggest file it will read
+    "max_read_chars": 20000,                # read_file output is cut to this
+    "max_search_results": 25,
+    "backup_before_destructive": True,      # copy file to backups/ before delete/overwrite/replace
+    "backup_dir": "backups",
+    "backup_max_bytes": 5000000,
+    "confirm_type_text": False,             # True = ask before every type_text
     "auto_execute": True,
     "ai_backend": "auto",              # auto | server | python
     "ai_n_ctx": None,                  # None = pick from free RAM

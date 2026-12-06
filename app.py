@@ -7,12 +7,17 @@ from ai_engine import factory
 from ai_engine.base import AIError
 from ai_engine.json_utils import extract_json
 from action_planner.planner import ActionPlanner, PlanError
+from action_planner.validator import validate_plan, PlanValidationError
+from action_executor import build_executor
+from safety import cli_confirm
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="MUTHU AI")
     ap.add_argument("--check", action="store_true", help="Run system compatibility check")
     ap.add_argument("--ai-test", metavar="PROMPT", help="Load the local model and answer PROMPT (real inference test)")
     ap.add_argument("--plan", metavar="INSTRUCTION", help="Plan actions for INSTRUCTION with the local model (nothing is executed)")
+    ap.add_argument("--run", metavar="INSTRUCTION", help="Plan with the local model, then EXECUTE (asks before destructive actions)")
+    ap.add_argument("--run-plan", metavar="FILE", help="Execute a JSON plan file ('-' = stdin). No AI model needed; good for testing the executor")
     ap.add_argument("--json", action="store_true", help="Output JSON")
     args = ap.parse_args(argv)
     cfg = settings.load()
@@ -40,7 +45,43 @@ def main(argv=None):
         return run_ai_test(cfg, report, args.ai_test)
     if args.plan:
         return run_plan(cfg, report, args.plan)
+    if args.run:
+        return run_instruction(cfg, report, args.run)
+    if args.run_plan:
+        return run_plan_file(cfg, args.run_plan)
     return 0
+
+def run_plan_file(cfg, path):
+    try:
+        text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+        plan = validate_plan(json.loads(text), cfg["plan_max_actions"])
+    except (OSError, ValueError, PlanValidationError) as e:
+        print("PLAN FILE ERROR:", e)
+        return 2
+    executor = build_executor(cfg, settings.APP_ROOT, confirm=cli_confirm)
+    report = executor.execute_plan(plan)
+    print(report.render())
+    return 0 if report.ok else 1
+
+def run_instruction(cfg, report, instruction):
+    try:
+        engine, model, backend = factory.create_engine(settings.APP_ROOT, cfg, report["ram_available_gb"], report["cpu_cores"])
+        print(f"Loading {model['id']} via {backend} ...")
+        engine.load()
+        try:
+            planner = ActionPlanner(engine, cfg["plan_max_actions"], cfg["ai_max_tokens"], cfg["ai_code_max_tokens"],
+                                    cfg["ai_temperature"])
+            plan = planner.plan(instruction)
+            print("SUMMARY:", plan.summary)
+            executor = build_executor(cfg, settings.APP_ROOT, confirm=cli_confirm, code_generator=planner.generate_code)
+            result = executor.execute_plan(plan)
+        finally:
+            engine.unload()
+        print(result.render())
+        return 0 if result.ok else 1
+    except (AIError, PlanError) as e:
+        print("RUN ERROR:", e)
+        return 2
 
 def run_plan(cfg, report, instruction):
     try:
