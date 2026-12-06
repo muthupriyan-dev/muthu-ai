@@ -10,6 +10,7 @@ from action_planner.planner import ActionPlanner, PlanError
 from action_planner.validator import validate_plan, PlanValidationError
 from action_executor import build_executor
 from safety import cli_confirm
+from automation.hotkeys import HotkeyError
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="MUTHU AI")
@@ -18,6 +19,9 @@ def main(argv=None):
     ap.add_argument("--plan", metavar="INSTRUCTION", help="Plan actions for INSTRUCTION with the local model (nothing is executed)")
     ap.add_argument("--run", metavar="INSTRUCTION", help="Plan with the local model, then EXECUTE (asks before destructive actions)")
     ap.add_argument("--run-plan", metavar="FILE", help="Execute a JSON plan file ('-' = stdin). No AI model needed; good for testing the executor")
+    ap.add_argument("--once", action="store_true", help="Scan the live screen ONCE, run any <<< >>> instructions, then exit")
+    ap.add_argument("--once-image", metavar="FILE", help="Same as --once but reads a screenshot file instead of the live screen")
+    ap.add_argument("--service", action="store_true", help="Hotkey mode: ctrl+alt+m scans the screen, ctrl+alt+x stops (keys are in settings)")
     ap.add_argument("--json", action="store_true", help="Output JSON")
     args = ap.parse_args(argv)
     cfg = settings.load()
@@ -49,6 +53,51 @@ def main(argv=None):
         return run_instruction(cfg, report, args.run)
     if args.run_plan:
         return run_plan_file(cfg, args.run_plan)
+    if args.once or args.once_image:
+        return run_once_cli(cfg, report, args.once_image)
+    if args.service:
+        return run_service(cfg, report)
+    return 0
+
+def run_once_cli(cfg, report, image_path):
+    from automation.service import build_pipeline, print_listener
+    from screen_scanner.ocr import OcrError
+    image = None
+    try:
+        if image_path:
+            from PIL import Image
+            image = Image.open(image_path).convert("RGB")
+        pipeline, lazy, reason = build_pipeline(cfg, settings.APP_ROOT, report, confirm=cli_confirm)
+    except (OSError, OcrError, ImportError) as e:
+        print("START ERROR:", e)
+        return 2
+    try:
+        result = pipeline.run_once(image)
+    finally:
+        lazy.unload()
+    print(result.render())
+    return 0 if result.status in ("ok", "nothing") else 1
+
+def run_service(cfg, report):
+    from automation.service import build_service
+    from screen_scanner.ocr import OcrError
+    try:
+        service, typer_reason = build_service(cfg, settings.APP_ROOT, report)
+        service.start()
+    except (HotkeyError, OcrError, ImportError) as e:
+        print("SERVICE ERROR:", e)
+        return 2
+    print(f"MUTHU AI is running. Typing backend: {typer_reason}")
+    print(f"  {cfg['hotkey']} = scan screen and run <<< instructions >>>")
+    print(f"  {cfg['emergency_stop_hotkey']} = emergency stop      Ctrl+C = quit")
+    if cfg.get("service_confirm") != "console":
+        print("  Destructive actions (delete/overwrite/replace) are DENIED in hotkey mode until the Phase 8 UI.")
+    try:
+        service.wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        service.stop()
     return 0
 
 def run_plan_file(cfg, path):

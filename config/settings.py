@@ -26,6 +26,11 @@ DEFAULTS = {
     "backup_dir": "backups",
     "backup_max_bytes": 5000000,
     "confirm_type_text": False,             # True = ask before every type_text
+    "capture_monitor": 0,                   # 0 = all screens, 1..n = one monitor
+    "typing_backend": "auto",               # auto | pynput | pyautogui
+    "typing_interval": 0.005,               # seconds per character
+    "typing_start_delay": 0.6,              # lets you release the hotkey before typing starts
+    "service_confirm": "deny",              # hotkey mode: "deny" (safe until the Phase 8 UI) | "console"
     "auto_execute": True,
     "ai_backend": "auto",              # auto | server | python
     "ai_n_ctx": None,                  # None = pick from free RAM

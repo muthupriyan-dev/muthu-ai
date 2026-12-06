@@ -1,6 +1,8 @@
 # MUTHU AI - Your Intelligence. Your USB. No Internet.
-Phases 1-6 complete (env check, OCR, <<< >>> detection, local AI engine, action planning, safety + executor). Run: `python app.py --check`
-Tests: `python -m unittest discover -s tests -t .`
-Try the executor without any AI model: `python app.py --run-plan plan.json` (see docs/ARCHITECTURE.md). Files land in workspace/.
-With a model: `python app.py --run "create a file hello.txt with Hello"`.
+Phases 1-7 complete (env check, OCR, <<< >>> detection, local AI, action planning, safety + executor, hotkey + automation).
+Run: `python app.py --check`   Tests: `python -m unittest discover -s tests -t .`
+
+- Executor without a model: `python app.py --run-plan plan.json` (files land in workspace/)
+- One scan of a screenshot: `python app.py --once-image shot.png` (needs Tesseract + a GGUF model)
+- Hotkey mode on a PC: `python app.py --service`  (ctrl+alt+m = run, ctrl+alt+x = emergency stop; see config/settings.py)
 See docs/ARCHITECTURE.md.

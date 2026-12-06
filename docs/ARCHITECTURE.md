@@ -74,3 +74,18 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
   type_text (needs Phase 7 typer), generate_code with a real model.
 - KNOWN RISK: type_text sends keystrokes to whatever window has focus. If that is a terminal, a typed newline = Enter.
   Set "confirm_type_text": true in config/user_settings.json to be asked every time.
+- Phase 7 (hotkey + automation): code done. `automation/pipeline.py` = one run: scan -> <<< >>> -> skip repeats ->
+  plan -> Phase 6 safety/executor. Single-flight (2nd hotkey press while busy = ignored). Emergency-stop hotkey sets
+  one Event that reaches the AI engine, the executor and the typer. The model loads lazily, only when an instruction
+  is found. An instruction is remembered as done only if it really ran (declined / stopped / model-failed ones retry
+  on the next press). Typed text is registered with the duplicate history, so a typed <<< >>> cannot start a loop.
+  `automation/typer.py`: pynput (Unicode, Tamil OK) or PyAutoGUI (ASCII only). `automation/hotkeys.py`: pynput global
+  hotkeys, config like "ctrl+alt+m" (needs ctrl/alt/win so normal typing can't trigger it). Events (`started`,
+  `scanned`, `planning`, `executing`, `item_done`, `finished`, `stop_requested`) are the hook for the Phase 8 UI.
+  CLI: `--once`, `--once-image shot.png`, `--service`. 33 unit tests (fake scanner/engine/keyboard/hotkey listener).
+- Hotkey mode denies destructive actions (setting "service_confirm": "deny") until the Phase 8 UI can ask you;
+  "console" asks in the terminal but you must see that window.
+- NOT verified (needs a real PC): real global hotkeys, real keystroke typing, live screen capture, real model.
+- KNOWN LIMITS: typed code goes to whichever window has focus when typing starts (editors with auto-indent will
+  stack indentation; terminals treat newline as Enter). Wayland blocks hotkeys. Windows: run MUTHU AI at the same
+  privilege level as the target window. The model stays loaded until you quit (RAM).
