@@ -165,8 +165,8 @@ class AssistantPipeline:
         report = self.executor.execute_plan(plan, self.cancel)
         if _should_remember(report):
             self.history.mark_done(ins)
-        if any(r.status == "stopped" for r in report.results):
-            status = "stopped"
+        if self.cancel.is_set() or any(r.status == "stopped" for r in report.results):
+            status = "stopped"                 # emergency stop wins, even if it surfaced as a denied confirmation
         else:
             status = "ok" if report.ok else "failed"
         item = ItemReport(ins.text, status, plan.summary or status, plan.summary, report)

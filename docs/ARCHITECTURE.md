@@ -89,3 +89,13 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
 - KNOWN LIMITS: typed code goes to whichever window has focus when typing starts (editors with auto-indent will
   stack indentation; terminals treat newline as Enter). Wayland blocks hotkeys. Windows: run MUTHU AI at the same
   privilege level as the target window. The model stays loaded until you quit (RAM).
+- Phase 8 (UI): code done. `ui/controller.py` (no Qt): UiController (state: idle/scanning/planning/executing/waiting/
+  stopping, log buffer, buttons), ConfirmBroker (worker thread waits for the UI thread's answer; EVERY failure =
+  DENY: no UI, UI crash, timeout `confirm_timeout_seconds`, emergency stop), safe_text (screen/AI text cleaned),
+  LazyScanner (missing Tesseract shows in the log, window still opens). `ui/qt_app.py` (PySide6, thin): main window
+  (status, Scan now, STOP, log, workspace folder), tray icon (closing the window keeps hotkeys alive), confirm dialog
+  (Deny is the default button, Enter/Space never = Allow, countdown auto-denies, closes itself on emergency stop,
+  plain text only). Hotkey mode in the UI now asks you instead of auto-denying. Start: `python app.py --ui`.
+  Bug found by tests and fixed: emergency stop during a confirmation was reported as "failed" instead of "stopped".
+- 26 tests for Phase 8. The Qt layer is only smoke-tested against a FAKE PySide6 (tests/fake_pyside.py): that proves
+  our wiring and logic, NOT that the real Qt calls are right. First run on a real PC with PySide6 may need small fixes.

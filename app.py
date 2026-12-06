@@ -21,6 +21,7 @@ def main(argv=None):
     ap.add_argument("--run-plan", metavar="FILE", help="Execute a JSON plan file ('-' = stdin). No AI model needed; good for testing the executor")
     ap.add_argument("--once", action="store_true", help="Scan the live screen ONCE, run any <<< >>> instructions, then exit")
     ap.add_argument("--once-image", metavar="FILE", help="Same as --once but reads a screenshot file instead of the live screen")
+    ap.add_argument("--ui", action="store_true", help="Open the MUTHU AI window (needs PySide6 and a desktop)")
     ap.add_argument("--service", action="store_true", help="Hotkey mode: ctrl+alt+m scans the screen, ctrl+alt+x stops (keys are in settings)")
     ap.add_argument("--json", action="store_true", help="Output JSON")
     args = ap.parse_args(argv)
@@ -57,7 +58,18 @@ def main(argv=None):
         return run_once_cli(cfg, report, args.once_image)
     if args.service:
         return run_service(cfg, report)
+    if args.ui:
+        return run_ui_cli(cfg, report)
     return 0
+
+def run_ui_cli(cfg, report):
+    try:
+        from ui.qt_app import run_ui
+    except ImportError as e:
+        print("UI ERROR: PySide6 is not installed or cannot load (", e, ")\n  Fix: pip install PySide6  (needs a desktop, not Termux)")
+        return 2
+    from ui.controller import build_controller
+    return run_ui(build_controller(cfg, settings.APP_ROOT, report))
 
 def run_once_cli(cfg, report, image_path):
     from automation.service import build_pipeline, print_listener
