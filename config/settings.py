@@ -6,7 +6,9 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULTS = {
     "hotkey": "ctrl+alt+m",
-    "emergency_stop_hotkey": "ctrl+alt+x",
+    "emergency_stop_hotkey": "ctrl+alt+n",
+    "quit_hotkey": "ctrl+alt+q",            # silent mode only: closes MUTHU AI completely (so you can eject the pendrive)
+    "silent_beeps": True,                   # silent mode: short beeps tell you what happened (Windows)
     "model_override": None,        # e.g. "qwen2.5-coder-3b-q4"
     "models_dir": "models",
     "logs_dir": "logs",

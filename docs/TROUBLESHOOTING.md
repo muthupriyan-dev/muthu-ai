@@ -11,6 +11,9 @@ First step, always: launcher menu **3** (or `python launch.py --usb-check`). It 
 | "Not enough free RAM" | Model too big for free memory | Close programs, or use a smaller model file. |
 | "No AI backend found" | No llama-server / llama-cpp-python | Put llama.cpp release files in tools/llama.cpp/. |
 | "llama-server is not executable" (Linux/macOS) | exFAT USB has no exec permission | Remount the USB with `exec`, or copy tools/llama.cpp/ to your home folder. Read logs/llama-server.log. |
+| Silent mode: no beep at all after double-click | No sound device / `silent_beeps` false / it did not start | Read `logs/silent.log`. 2 long low beeps = could not start, the log says what is missing. |
+| Silent mode: "already running" | A copy is still active (even though hidden) | Press the quit hotkey or double-click `Stop_MUTHU_AI.bat`. |
+| Cannot eject the pendrive | MUTHU AI still runs in the background | Quit hotkey (ctrl+alt+q) or `Stop_MUTHU_AI.bat`, then eject. |
 | Hotkey does nothing | Wayland, missing permission, or another program owns the key | Linux: use an X11 session. macOS: allow Accessibility. Windows: run at the same privilege as the target window. Change `hotkey` in settings. |
 | "Hotkeys unavailable" in the window log | pynput missing or no desktop session | `python usb_prepare.py ...`, or pip install pynput. Buttons in the window still work. |
 | Nothing typed / typed in the wrong window | Focus changed during the AI's thinking time | Click where it should go, then press the hotkey, and keep that window focused. Raise `typing_start_delay`. |
@@ -18,6 +21,7 @@ First step, always: launcher menu **3** (or `python launch.py --usb-check`). It 
 | "BLOCKED: outside the permitted folders" | Path not in workspace / allowed folders | Use a file name only. Host folders are off in portable mode (docs/SETTINGS.md). |
 | "BLOCKED: ... protected" / "blocked (programs/scripts)" | Safety rule | By design. .exe/.bat/.ps1 and secret files are never written. |
 | "[NO] You declined" / popup closed | You pressed Deny, or no answer in 60 s | Press the hotkey again; declined instructions are retried. |
+| Silent mode: delete/overwrite refused | It cannot ask you | By design. Use the window for those. |
 | "Destructive actions are DENIED in hotkey mode" | `--service` without a window | Use the window (`--ui`), or set `"service_confirm": "console"`. |
 | "SETTINGS ERROR" | Wrong type/value in user_settings.json | The message names the key. Fix or delete that line. |
 | "SETTINGS WARNING: Unknown setting 'x' (did you mean 'y'?)" | Typo in a key | Fix the name: the typo'd setting is NOT applied. |

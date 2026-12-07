@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] - silent mode
+- Silent mode for the pendrive use case: `Start_MUTHU_AI_Silent.bat` (no window, no console), `Stop_MUTHU_AI.bat`, `python app.py --silent`.
+  Feedback = beeps (Windows) + `logs/silent.log` + `logs/last_result.txt`. One copy at a time. Delete/overwrite/replace are refused (it cannot ask).
+- New hotkey defaults: scan `ctrl+alt+m`, stop the CURRENT work `ctrl+alt+n` (was ctrl+alt+x), new `quit_hotkey` `ctrl+alt+q` (silent mode).
+- New settings `quit_hotkey`, `silent_beeps`. Windows keys (Win+M / Win+N) are not supported: Windows owns them.
+
 ## [0.10.0] - release candidate
 First complete build. NOT 1.0.0 yet: 1.0.0 is for after docs/RELEASE_CHECKLIST.md passes on a real PC.
 - Phase 10: end-to-end tests (real OCR -> real llama-server protocol -> safety -> executor), `release_check.py`, docs

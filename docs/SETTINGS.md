@@ -5,7 +5,9 @@ with a message; unknown keys give a warning. Everything else keeps its default.
 | Key | Default | Meaning |
 |---|---|---|
 | hotkey | "ctrl+alt+m" | Scan the screen and run `<<< instructions >>>`. Needs ctrl/alt/win + one key. |
-| emergency_stop_hotkey | "ctrl+alt+x" | Stops everything (AI, actions, typing, open confirmation). Must differ from `hotkey`. |
+| emergency_stop_hotkey | "ctrl+alt+n" | Stops the work that is running right now (AI, actions, typing, open confirmation). MUTHU AI keeps listening for the next scan. Must differ from the other hotkeys. |
+| quit_hotkey | "ctrl+alt+q" | Silent mode only: closes MUTHU AI completely (needed before you eject the pendrive). |
+| silent_beeps | true | Silent mode: short beeps tell you what happened (Windows only). false = completely quiet, read logs/last_result.txt. |
 | model_override | null | Force a model id, e.g. "qwen2.5-coder-3b-q4". null = pick by free RAM. |
 | models_dir | "models" | Folder with the .gguf files (relative to the USB). |
 | logs_dir | "logs" | Folder for logs/actions.jsonl and llama-server.log. |

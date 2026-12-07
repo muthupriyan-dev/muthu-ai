@@ -48,11 +48,11 @@ def print_listener(event, data):
     elif event == "finished":
         print(data["report"].render())
 
-def build_pipeline(cfg, app_root, system_report, confirm=None, typer=None, scanner=None, listeners=None):
+def build_pipeline(cfg, app_root, system_report, confirm=None, typer=None, scanner=None, listeners=None, engine_factory=None):
     """Returns (pipeline, lazy_engine, typer_reason)."""
     app_root = Path(app_root)
-    lazy = LazyEngine(lambda: factory.create_engine(app_root, cfg, system_report["ram_available_gb"],
-                                                    system_report["cpu_cores"])[0])
+    lazy = LazyEngine(engine_factory or (lambda: factory.create_engine(app_root, cfg, system_report["ram_available_gb"],
+                                                                       system_report["cpu_cores"])[0]))
     detector = InstructionDetector(cfg["max_instruction_chars"])
     history = InstructionHistory(cfg["duplicate_window_seconds"])
     planner = ActionPlanner(lazy, cfg["plan_max_actions"], cfg["ai_max_tokens"], cfg["ai_code_max_tokens"],
@@ -82,10 +82,12 @@ class AssistantService:
         if self.lazy:
             self.lazy.unload()
 
-def build_service(cfg, app_root, system_report, listener_factory=None, **kw):
-    confirm = cli_confirm if cfg.get("service_confirm") == "console" else deny_all
+def build_service(cfg, app_root, system_report, listener_factory=None, listeners=None, on_run=None,
+                  extra_hotkeys=None, console=True, **kw):
+    """console=False (silent mode): no terminal prompts, so destructive actions are refused instead of asked."""
+    confirm = cli_confirm if (console and cfg.get("service_confirm") == "console") else deny_all
     pipeline, lazy, reason = build_pipeline(cfg, app_root, system_report, confirm=confirm,
-                                            listeners=[print_listener], **kw)
-    hotkeys = HotkeyManager(cfg["hotkey"], cfg["emergency_stop_hotkey"],
-                            on_run=pipeline.run_once, on_stop=pipeline.stop, listener_factory=listener_factory)
+                                            listeners=listeners if listeners is not None else [print_listener], **kw)
+    hotkeys = HotkeyManager(cfg["hotkey"], cfg["emergency_stop_hotkey"], on_run=on_run or pipeline.run_once,
+                            on_stop=pipeline.stop, listener_factory=listener_factory, extra=extra_hotkeys)
     return AssistantService(pipeline, hotkeys, lazy), reason

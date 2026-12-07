@@ -26,7 +26,8 @@ def parse_hotkey(spec):
     if not [m for m in mods if m != "<shift>"]:
         raise HotkeyError(f"Hotkey '{spec}' needs ctrl, alt or win/cmd so normal typing cannot trigger it.")
     key = keys[0] if len(keys[0]) == 1 else f"<{keys[0]}>"
-    return "+".join(mods + [key])
+    order = ["<ctrl>", "<alt>", "<shift>", "<cmd>"]          # alt+ctrl+m and ctrl+alt+m are the SAME chord
+    return "+".join(sorted(mods, key=order.index) + [key])
 
 def _pynput_listener(mapping):
     try:
@@ -38,10 +39,16 @@ def _pynput_listener(mapping):
     return keyboard.GlobalHotKeys(mapping)
 
 class HotkeyManager:
-    def __init__(self, run_spec, stop_spec, on_run, on_stop, listener_factory=None):
+    def __init__(self, run_spec, stop_spec, on_run, on_stop, listener_factory=None, extra=None):
         self.run_combo, self.stop_combo = parse_hotkey(run_spec), parse_hotkey(stop_spec)
         if self.run_combo == self.stop_combo:
             raise HotkeyError("Run hotkey and emergency-stop hotkey must be different.")
+        self.extra = {}
+        for spec, callback in (extra or {}).items():       # e.g. the silent-mode quit key
+            combo = parse_hotkey(spec)
+            if combo in (self.run_combo, self.stop_combo) or combo in self.extra:
+                raise HotkeyError(f"Hotkey '{spec}' is used twice. Every hotkey must be different.")
+            self.extra[combo] = callback
         self.on_run, self.on_stop = on_run, on_stop
         self._factory = listener_factory or _pynput_listener
         self._listener = None
@@ -50,7 +57,7 @@ class HotkeyManager:
         threading.Thread(target=self.on_run, daemon=True, name="muthu-run").start()   # never block the key listener
 
     def start(self):
-        self._listener = self._factory({self.run_combo: self._run, self.stop_combo: self.on_stop})
+        self._listener = self._factory({self.run_combo: self._run, self.stop_combo: self.on_stop, **self.extra})
         try:
             self._listener.start()
         except Exception as e:

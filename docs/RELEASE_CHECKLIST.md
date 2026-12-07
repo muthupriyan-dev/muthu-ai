@@ -13,7 +13,7 @@ launchers were never run. Do this ONCE on a real PC (Windows first). When every 
 5. [ ] Menu option **1** (window): status changes while it works; log shows the steps.
 6. [ ] Hotkey: click into Notepad, write `<<< write a C program to add two numbers >>>`, press ctrl+alt+m. Code is typed at the cursor.
 7. [ ] Same with Tamil text typed by hand into the instruction: `<<< create a file named tamil.txt with the text வணக்கம் >>>`. File content is correct.
-8. [ ] Emergency stop: start a long instruction, press ctrl+alt+x. Everything stops, window shows Stopped.
+8. [ ] Emergency stop: start a long instruction, press ctrl+alt+n. The work stops, window shows Stopped, and the next ctrl+alt+m works again.
 9. [ ] `<<< delete hello.txt >>>`: a popup appears. Press Deny -> file stays. Run again, Allow -> file gone, copy in `backups/`.
 10. [ ] Let the popup time out (60 s): file stays.
 11. [ ] Safety: `<<< create a file named test.exe >>>` is BLOCKED. `<<< create a file at C:\Windows\x.txt >>>` is BLOCKED.
@@ -21,6 +21,17 @@ launchers were never run. Do this ONCE on a real PC (Windows first). When every 
 13. [ ] Close the window: tray icon stays and the hotkey still works. Tray > Quit stops everything.
 14. [ ] Unplug nothing, close all: no file was written outside the USB (check the PC's Documents / Temp for new MUTHU files).
 15. [ ] Repeat steps 1-9 on Linux (X11) and/or macOS if you plan to use them.
+
+## B2. Silent mode (Windows, the pendrive use case)
+16. [ ] Double-click `Start_MUTHU_AI_Silent.bat`: no window stays open; 3 rising beeps; `logs/silent.log` says "ready".
+17. [ ] Double-click it again: 2 very short beeps, log says "already running" (no second copy).
+18. [ ] Notepad: write `<<< create a file named s.txt with the text Hi >>>`, press ctrl+alt+m: 1 beep, then 2 rising beeps. `workspace/s.txt` exists, `logs/last_result.txt` says OK.
+19. [ ] Press ctrl+alt+m again: 1 long low beep (nothing new).
+20. [ ] Long instruction + ctrl+alt+n while it works: 2 falling beeps; then ctrl+alt+m still works.
+21. [ ] `<<< delete s.txt >>>`: 3 quick low beeps, file stays, last_result says declined (silent mode cannot ask).
+22. [ ] ctrl+alt+q: 3 falling beeps; Task Manager shows no `pythonw.exe` from the pendrive; the pendrive can be ejected. Also test `Stop_MUTHU_AI.bat`.
+23. [ ] Check Windows Security / the PC's antivirus did not block or quarantine anything.
+24. [ ] Try the idea from the notes: Win+M / Win+N are NOT supported (document what you see if you set them in `hotkey`).
 
 ## C. Known accepted limits (see docs/SECURITY.md)
 - Text on screen is an input. Typing goes to the focused window. Decide whether `confirm_type_text` should be true for you.

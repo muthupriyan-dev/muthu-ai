@@ -9,6 +9,12 @@ read minds. So:
   terminal, a typed newline is Enter. Set `"confirm_type_text": true` (docs/SETTINGS.md) if you ever use it near a terminal
   or on screens with other people's content. The window then shows the exact text before it is typed.
 
+## Silent mode (no window)
+- Nothing can ask you a question, so delete / overwrite / replace are refused (not auto-approved).
+- It listens to the keyboard globally (to see its hotkeys). Antivirus tools on school/lab PCs often flag any program that does this and
+  also types text; some labs block programs running from a USB. If you are not allowed to run it on a PC, do not.
+- It keeps running hidden until you quit it (ctrl+alt+q or `Stop_MUTHU_AI.bat`). `Stop_MUTHU_AI.bat` only closes a `pythonw.exe` with the id saved in `logs/silent.pid`.
+
 ## What is enforced (all in code, all tested)
 - The AI can only ask for 9 fixed tools. There is no "run a command", no shell, no program launch, no network.
 - Paths: only permitted folders; `..`, UNC, drive tricks, hidden streams, reserved Windows names refused; symlinks are resolved first.

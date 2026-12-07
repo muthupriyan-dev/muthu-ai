@@ -28,6 +28,13 @@ NEEDS = {
     "service": ["python", "usb writable", "numpy", "opencv", "pillow", "mss", "pytesseract", "tesseract", "pynput",
                 "ai backend", "model"],
 }
+NEEDS["silent"] = NEEDS["service"]
+
+def ensure_streams():
+    """pythonw.exe starts with stdout/stderr = None. Give libraries something harmless to write to."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w"))
 
 def platform_key(system=None, machine=None, version=None):
     """'windows-py312', 'linux-py311', 'macos-arm64-py312' ... also the name of the site-packages sub-folder."""

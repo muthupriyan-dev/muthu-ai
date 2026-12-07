@@ -7,6 +7,8 @@ Idea: ONE USB drive (exFAT) holds everything. You need internet only once, to fi
 Start_MUTHU_AI.bat        Windows: double-click
 start_muthu_ai.sh         Linux/macOS: bash start_muthu_ai.sh
 Start_MUTHU_AI.command    macOS: double-click (or: bash Start_MUTHU_AI.command)
+Start_MUTHU_AI_Silent.bat Windows: start with NO window (beeps tell you what happens, see docs/USER_GUIDE.md)
+Stop_MUTHU_AI.bat         Windows: close the silent copy (or press the quit hotkey)
 launch.py, app.py, ...    the program
 tools/python/             portable Python (python.exe on Windows, bin/python3 on Linux/macOS)   [optional]
 tools/site-packages/      Python packages per OS, made by usb_prepare.py
@@ -22,7 +24,8 @@ config/user_settings.json your settings (created by you, optional)
 1. Format the USB as **exFAT** (FAT32 cannot hold the model file). Copy the project onto it.
 2. **Python packages:** `python usb_prepare.py --python 3.12 --platforms windows linux`
    (use the Python version you will run with; add `macos-arm64` / `macos-x86_64` if needed). `--dry-run` shows the commands first.
-3. **Portable Python (Windows, optional):** download the "Windows embeddable package (64-bit)" of the SAME version from python.org,
+3. **Portable Python (Windows, optional):** (silent mode needs `pythonw.exe` too: it is inside the embeddable package)
+   download the "Windows embeddable package (64-bit)" of the SAME version from python.org,
    unzip into `tools/python/` so `tools/python/python.exe` exists. Without it, the launcher uses a Python installed on the PC.
 4. **Tesseract:** Windows: install it on any PC, copy the installed folder's contents into `tools/tesseract/`
    (needs `tessdata/eng.traineddata`). Linux: install `tesseract-ocr` on the target PC, or copy a build into `tools/tesseract/`.
