@@ -64,7 +64,7 @@ def build_pipeline(cfg, app_root, system_report, confirm=None, typer=None, scann
         typer = TrackingTyper(typer, detector, history)
     executor = build_executor(cfg, app_root, confirm=confirm or deny_all, typer=typer,
                               code_generator=planner.generate_code)
-    scanner = scanner or ScreenScanner(app_root, monitor=cfg["capture_monitor"])
+    scanner = scanner or ScreenScanner(app_root, monitor=cfg["capture_monitor"], lang=cfg["ocr_lang"])
     pipeline = AssistantPipeline(scanner, detector, history, planner, executor, cfg,
                                  prepare=lazy.load, listeners=listeners)
     return pipeline, lazy, reason

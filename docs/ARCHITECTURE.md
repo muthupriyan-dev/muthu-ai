@@ -115,3 +115,13 @@ Without a GPU expect slow generation (roughly 2-10 tokens/s on CPU).
   launcher line endings, version = changelog, docs present, every setting documented, no 3.10+ syntax, all tests). Settings are
   validated (wrong type/value = stop with a message; unknown key = warning + "did you mean"); dead settings removed; backups pruned.
   Docs: USER_GUIDE, SETTINGS, SECURITY, TROUBLESHOOTING, RELEASE_CHECKLIST. Version 0.10.0 (1.0.0 only after the real-PC checklist).
+- Phase 11-12 (silent mode, status dot, Tamil): `automation/silent.py` runs with no window: hotkeys (scan / stop-current-work / quit),
+  single instance (Windows mutex / POSIX file lock), logs/silent.log + logs/last_result.txt, delete/overwrite refused (it cannot ask).
+  Feedback is a status dot (`automation/dot.py` = Qt-free colour logic: gray idle, green running with a minimum visible blink, red
+  problem until the next run/stop, stale delayed updates dropped; `ui/dot_qt.py` = click-through, never-focused PySide6 window).
+  Failed start = red dot ~10 s, or a plain Windows message box when there is no Qt. Beeps were removed.
+  Tamil: `ocr_lang` (default eng+tam) resolved against the installed .traineddata files (missing = quiet fallback + menu 3 notice);
+  the duplicate fingerprint is Unicode-aware (it used to make every Tamil-only instruction identical); the planner prompt explains
+  Tamil / Tanglish and defaults files to workspace/.
+- NOT verified: real Tamil OCR (no tam.traineddata in the build sandbox), whether the small offline models understand Tamil/Tanglish,
+  the dot window on a real Windows desktop (only a fake PySide6 was used), full-screen apps hiding the dot.

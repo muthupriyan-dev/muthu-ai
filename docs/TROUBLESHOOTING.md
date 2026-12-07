@@ -11,7 +11,11 @@ First step, always: launcher menu **3** (or `python launch.py --usb-check`). It 
 | "Not enough free RAM" | Model too big for free memory | Close programs, or use a smaller model file. |
 | "No AI backend found" | No llama-server / llama-cpp-python | Put llama.cpp release files in tools/llama.cpp/. |
 | "llama-server is not executable" (Linux/macOS) | exFAT USB has no exec permission | Remount the USB with `exec`, or copy tools/llama.cpp/ to your home folder. Read logs/llama-server.log. |
-| Silent mode: no beep at all after double-click | No sound device / `silent_beeps` false / it did not start | Read `logs/silent.log`. 2 long low beeps = could not start, the log says what is missing. |
+| Silent mode: no dot appears after double-click | PySide6 missing, `silent_dot` false, or it did not start | Read `logs/silent.log`. On Windows without PySide6 a message box explains what is missing. Fix: `python usb_prepare.py ...` (installs PySide6-Essentials). |
+| Dot is red | A run failed or was blocked (or it could not start) | Read `logs/last_result.txt`. Press ctrl+alt+m for a new run or ctrl+alt+n to clear it. |
+| Dot is in the way | Corner/size | Change `dot_corner` / `dot_size`, or set `silent_dot` false. |
+| Tamil text on screen is not read / "missing: tam" | tam.traineddata not installed | Put `tam.traineddata` into `tools/tesseract/tessdata/` (menu 3 shows this). English and Tanglish still work. |
+| Tamil instruction is read but done wrong | The small AI model does not understand it well | Write the instruction in simple English words; file names and text can stay Tamil. |
 | Silent mode: "already running" | A copy is still active (even though hidden) | Press the quit hotkey or double-click `Stop_MUTHU_AI.bat`. |
 | Cannot eject the pendrive | MUTHU AI still runs in the background | Quit hotkey (ctrl+alt+q) or `Stop_MUTHU_AI.bat`, then eject. |
 | Hotkey does nothing | Wayland, missing permission, or another program owns the key | Linux: use an X11 session. macOS: allow Accessibility. Windows: run at the same privilege as the target window. Change `hotkey` in settings. |

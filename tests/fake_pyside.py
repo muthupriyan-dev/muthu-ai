@@ -53,6 +53,8 @@ class QPlainTextEdit(_Obj):
     def setReadOnly(self, v): pass
 class QTimer(_Obj):
     timeout = _sig_attr("timeout")
+    @staticmethod
+    def singleShot(ms, fn): fn()                 # fires at once so delayed updates can be tested
 class QDialog(QWidget):
     Accepted, Rejected = 1, 0
     exec_result = 1
@@ -84,6 +86,7 @@ class QDesktopServices(_Obj):
     @staticmethod
     def openUrl(u): QDesktopServices.opened.append(u)
 class QPixmap(_Obj): pass
+class QGuiApplication(_Obj): pass
 class QPainter(_Obj): pass
 class QColor(_Obj): pass
 class QFont(_Obj): pass
@@ -96,13 +99,13 @@ def install():
     for n in ("QObject", "QTimer", "QUrl", "Signal"):
         setattr(mods["PySide6.QtCore"], n, globals()[n])
     mods["PySide6.QtCore"].Qt = MagicMock(name="Qt")
-    for n in ("QAction", "QColor", "QDesktopServices", "QFont", "QIcon", "QPainter", "QPixmap"):
+    for n in ("QAction", "QColor", "QDesktopServices", "QFont", "QGuiApplication", "QIcon", "QPainter", "QPixmap"):
         setattr(mods["PySide6.QtGui"], n, globals()[n])
     for n in ("QApplication", "QDialog", "QHBoxLayout", "QLabel", "QMainWindow", "QMenu", "QMessageBox",
               "QPlainTextEdit", "QPushButton", "QSystemTrayIcon", "QVBoxLayout", "QWidget"):
         setattr(mods["PySide6.QtWidgets"], n, globals()[n])
-    saved = {k: sys.modules.get(k) for k in list(mods) + ["ui.qt_app"]}
-    sys.modules.update(mods); sys.modules.pop("ui.qt_app", None)
+    saved = {k: sys.modules.get(k) for k in list(mods) + ["ui.qt_app", "ui.dot_qt"]}
+    sys.modules.update(mods); sys.modules.pop("ui.qt_app", None); sys.modules.pop("ui.dot_qt", None)
     def restore():
         for k, v in saved.items():
             if v is None: sys.modules.pop(k, None)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Silent MUTHU AI (Linux/macOS): starts in the background, no window. Logs: logs/silent.log. Close: quit hotkey or Stop.
-# No beeps on Linux/macOS (Windows only); read logs/last_result.txt instead.   Run with:  bash start_muthu_ai_silent.sh
+# Shows the status dot (needs PySide6 and a desktop); results are also in logs/last_result.txt.   Run with:  bash start_muthu_ai_silent.sh
 cd "$(dirname "$0")" || exit 1
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1 MUTHU_PORTABLE=1
 PY=""

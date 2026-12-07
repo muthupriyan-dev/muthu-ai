@@ -1,5 +1,5 @@
 """Portable settings: every path is relative to the USB app root."""
-import json, os
+import json, os, re
 from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -8,7 +8,9 @@ DEFAULTS = {
     "hotkey": "ctrl+alt+m",
     "emergency_stop_hotkey": "ctrl+alt+n",
     "quit_hotkey": "ctrl+alt+q",            # silent mode only: closes MUTHU AI completely (so you can eject the pendrive)
-    "silent_beeps": True,                   # silent mode: short beeps tell you what happened (Windows)
+    "silent_dot": True,                     # silent mode: a small status dot in a screen corner (gray idle, green running, red problem)
+    "dot_corner": "bottom-right",           # top-left | top-right | bottom-left | bottom-right
+    "dot_size": 18,                         # pixels (6-64)
     "model_override": None,        # e.g. "qwen2.5-coder-3b-q4"
     "models_dir": "models",
     "logs_dir": "logs",
@@ -27,6 +29,7 @@ DEFAULTS = {
     "backup_max_bytes": 5000000,
     "backup_keep": 100,                     # keep only the newest N backups in backup_dir
     "confirm_type_text": False,             # True = ask before every type_text
+    "ocr_lang": "eng+tam",                  # screen languages: eng = English + Tanglish, tam = Tamil script (needs tam.traineddata)
     "capture_monitor": 0,                   # 0 = all screens, 1..n = one monitor
     "typing_backend": "auto",               # auto | pynput | pyautogui
     "typing_interval": 0.005,               # seconds per character
@@ -49,7 +52,8 @@ DEFAULTS = {
 }
 
 # ---- validation: a typo in a SAFETY setting must never be silently ignored -------------------------
-_ENUMS = {"service_confirm": {"deny", "console"}, "typing_backend": {"auto", "pynput", "pyautogui"},
+_ENUMS = {"dot_corner": {"top-left", "top-right", "bottom-left", "bottom-right"},
+          "service_confirm": {"deny", "console"}, "typing_backend": {"auto", "pynput", "pyautogui"},
           "ai_backend": {"auto", "server", "python"}}
 _OPTIONAL_TYPES = {"model_override": str, "ai_n_ctx": int, "duplicate_window_seconds": (int, float)}
 _POSITIVE = {"max_file_bytes", "max_read_bytes", "max_read_chars", "max_search_results", "backup_max_bytes",
@@ -83,8 +87,12 @@ def check_user_settings(user):
             continue
         if isinstance(default, list) and not all(isinstance(x, str) for x in value):
             errors.append(f"'{key}' must be a list of text values.")
+        if key == "ocr_lang" and not re.fullmatch(r"[a-z_]+(\+[a-z_]+)*", value):
+            errors.append(f"'ocr_lang' must look like 'eng' or 'eng+tam', not {value!r}.")
         if key in _ENUMS and value not in _ENUMS[key]:
             errors.append(f"'{key}' must be one of {sorted(_ENUMS[key])}, not {value!r}.")
+        if key == "dot_size" and isinstance(value, int) and not 6 <= value <= 64:
+            errors.append(f"'dot_size' must be between 6 and 64 pixels, not {value}.")
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             if value < 0 or (key in _POSITIVE and value == 0):
                 errors.append(f"'{key}' must be {'greater than 0' if key in _POSITIVE else '0 or more'}, not {value}.")

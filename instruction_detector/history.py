@@ -3,6 +3,7 @@ so every hotkey press would re-run it without this."""
 import hashlib
 import re
 import time
+import unicodedata
 
 _CHAR_MAP = str.maketrans({"1": "l", "I": "l", "|": "l", "0": "o", "O": "o"})
 
@@ -10,8 +11,10 @@ def make_key(text):
     """OCR-noise-tolerant fingerprint: ignores case, spacing, punctuation and
     classic confusions (rn/m, vv/w, 1/l/I, 0/O). Different names/numbers
     ("a.txt" vs "b.txt", "file1" vs "file2") still give different keys."""
-    t = text.translate(_CHAR_MAP).lower()
-    t = re.sub(r"[^a-z0-9]+", "", t)
+    t = unicodedata.normalize("NFKC", text).translate(_CHAR_MAP).lower()
+    # keep letters, digits and combining marks of EVERY script (Tamil vowel signs are marks);
+    # an ASCII-only filter would make all Tamil instructions look identical
+    t = "".join(c for c in t if unicodedata.category(c)[0] in "LNM")
     t = t.replace("rn", "m").replace("vv", "w")
     return hashlib.sha256(t.encode()).hexdigest()[:16]
 

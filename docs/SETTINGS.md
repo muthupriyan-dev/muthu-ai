@@ -7,7 +7,9 @@ with a message; unknown keys give a warning. Everything else keeps its default.
 | hotkey | "ctrl+alt+m" | Scan the screen and run `<<< instructions >>>`. Needs ctrl/alt/win + one key. |
 | emergency_stop_hotkey | "ctrl+alt+n" | Stops the work that is running right now (AI, actions, typing, open confirmation). MUTHU AI keeps listening for the next scan. Must differ from the other hotkeys. |
 | quit_hotkey | "ctrl+alt+q" | Silent mode only: closes MUTHU AI completely (needed before you eject the pendrive). |
-| silent_beeps | true | Silent mode: short beeps tell you what happened (Windows only). false = completely quiet, read logs/last_result.txt. |
+| silent_dot | true | Silent mode: a small status dot in a screen corner (gray = idle/stopped, green = running, red = problem). false = no dot, read logs/last_result.txt. Needs PySide6. |
+| dot_corner | "bottom-right" | Where the dot sits: top-left, top-right, bottom-left or bottom-right. |
+| dot_size | 18 | Dot size in pixels (6 to 64). |
 | model_override | null | Force a model id, e.g. "qwen2.5-coder-3b-q4". null = pick by free RAM. |
 | models_dir | "models" | Folder with the .gguf files (relative to the USB). |
 | logs_dir | "logs" | Folder for logs/actions.jsonl and llama-server.log. |
@@ -29,6 +31,7 @@ with a message; unknown keys give a warning. Everything else keeps its default.
 | confirm_timeout_seconds | 60 | UI: no answer in this time = Deny. |
 | service_confirm | "deny" | Hotkey mode without the window: "deny" (destructive actions are refused) or "console" (ask in the terminal). |
 | auto_execute | true | false = approve every whole plan before it runs. |
+| ocr_lang | "eng+tam" | Languages read from the screen: eng = English and Tanglish (Tamil in English letters), tam = Tamil script. Needs tessdata/tam.traineddata; if it is missing MUTHU AI quietly reads English only and the check (menu 3) tells you. Use "eng" to turn Tamil off. |
 | capture_monitor | 0 | 0 = all screens, 1..n = one monitor. |
 | typing_backend | "auto" | "auto", "pynput" (any language incl. Tamil) or "pyautogui" (ASCII only). |
 | typing_interval | 0.005 | Seconds per typed character. |

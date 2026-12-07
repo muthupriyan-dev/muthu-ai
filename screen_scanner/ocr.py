@@ -7,6 +7,41 @@ from core.system_check import find_tesseract
 class OcrError(RuntimeError):
     pass
 
+def tessdata_dirs(app_root, cmd=None):
+    """Where language files may be: the USB copy first, then env, then next to tesseract, then common system folders."""
+    out = [Path(app_root) / "tools" / "tesseract" / "tessdata"]
+    env = os.environ.get("TESSDATA_PREFIX")
+    if env:
+        out += [Path(env), Path(env) / "tessdata"]
+    if cmd:
+        out.append(Path(cmd).resolve().parent / "tessdata")
+    out += [Path("/usr/share/tesseract-ocr") / v / "tessdata" for v in ("5", "4.00", "")]
+    out += [Path("/usr/share/tessdata"), Path("/usr/local/share/tessdata"), Path("/opt/homebrew/share/tessdata"),
+            Path("/data/data/com.termux/files/usr/share/tessdata")]
+    return out
+
+def available_languages(app_root, cmd=None, dirs=None):
+    """Names of installed language files (e.g. {'eng', 'tam'}). Empty set = could not find out."""
+    for d in (dirs if dirs is not None else tessdata_dirs(app_root, cmd)):
+        try:
+            found = {f.stem for f in Path(d).glob("*.traineddata")} - {"osd"}
+        except OSError:
+            continue
+        if found:
+            return found
+    return set()
+
+def resolve_languages(requested, available):
+    """('eng+tam', {'eng'}) -> ('eng', ['tam']). A missing language file must never break OCR."""
+    want = [l for l in requested.replace(",", "+").split("+") if l.strip()] or ["eng"]
+    if not available:
+        return "+".join(want), []                  # cannot tell: trust the setting
+    usable = [l for l in want if l in available]
+    missing = [l for l in want if l not in available]
+    if not usable:
+        usable = ["eng"] if "eng" in available else want
+    return "+".join(usable), missing
+
 @dataclass
 class Word:
     text: str
@@ -24,13 +59,14 @@ class OcrResult:
 
 class OcrEngine:
     def __init__(self, app_root, lang="eng", psm=6, min_conf=30):
-        self.lang, self.psm, self.min_conf = lang, psm, min_conf
+        self.psm, self.min_conf, self.lang_requested = psm, min_conf, lang
         self.cmd = find_tesseract(app_root)
         if not self.cmd:
             raise OcrError("Tesseract not found. Install it or place it in tools/tesseract/ (see docs/INSTALL).")
         tessdata = Path(app_root) / "tools" / "tesseract" / "tessdata"
         if tessdata.is_dir():
             os.environ["TESSDATA_PREFIX"] = str(tessdata)
+        self.lang, self.lang_missing = resolve_languages(lang, available_languages(app_root, self.cmd))
 
     def read(self, gray_image):
         import pytesseract

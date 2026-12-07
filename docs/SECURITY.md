@@ -15,6 +15,8 @@ read minds. So:
   also types text; some labs block programs running from a USB. If you are not allowed to run it on a PC, do not.
 - It keeps running hidden until you quit it (ctrl+alt+q or `Stop_MUTHU_AI.bat`). `Stop_MUTHU_AI.bat` only closes a `pythonw.exe` with the id saved in `logs/silent.pid`.
 
+- The status dot is a tiny always-on-top window. It never takes keyboard focus and clicks pass through it, so it cannot swallow typing or clicks.
+
 ## What is enforced (all in code, all tested)
 - The AI can only ask for 9 fixed tools. There is no "run a command", no shell, no program launch, no network.
 - Paths: only permitted folders; `..`, UNC, drive tricks, hidden streams, reserved Windows names refused; symlinks are resolved first.

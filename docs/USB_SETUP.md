@@ -7,7 +7,7 @@ Idea: ONE USB drive (exFAT) holds everything. You need internet only once, to fi
 Start_MUTHU_AI.bat        Windows: double-click
 start_muthu_ai.sh         Linux/macOS: bash start_muthu_ai.sh
 Start_MUTHU_AI.command    macOS: double-click (or: bash Start_MUTHU_AI.command)
-Start_MUTHU_AI_Silent.bat Windows: start with NO window (beeps tell you what happens, see docs/USER_GUIDE.md)
+Start_MUTHU_AI_Silent.bat Windows: start with NO window (a status dot shows gray/green/red, see docs/USER_GUIDE.md)
 Stop_MUTHU_AI.bat         Windows: close the silent copy (or press the quit hotkey)
 launch.py, app.py, ...    the program
 tools/python/             portable Python (python.exe on Windows, bin/python3 on Linux/macOS)   [optional]
@@ -27,7 +27,7 @@ config/user_settings.json your settings (created by you, optional)
 3. **Portable Python (Windows, optional):** (silent mode needs `pythonw.exe` too: it is inside the embeddable package)
    download the "Windows embeddable package (64-bit)" of the SAME version from python.org,
    unzip into `tools/python/` so `tools/python/python.exe` exists. Without it, the launcher uses a Python installed on the PC.
-4. **Tesseract:** Windows: install it on any PC, copy the installed folder's contents into `tools/tesseract/`
+4. **Tesseract** (for Tamil script also copy `tam.traineddata` into `tools/tesseract/tessdata/`; English and Tanglish need only `eng`): Windows: install it on any PC, copy the installed folder's contents into `tools/tesseract/`
    (needs `tessdata/eng.traineddata`). Linux: install `tesseract-ocr` on the target PC, or copy a build into `tools/tesseract/`.
 5. **llama.cpp + model:** follow docs/MODEL_SETUP.md.
 6. Start it: Windows double-click `Start_MUTHU_AI.bat`; Linux/macOS `bash start_muthu_ai.sh`. Choose **3** first: it lists what is missing and how to fix it.

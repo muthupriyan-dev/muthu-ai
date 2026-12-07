@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.0] - status dot + Tamil
+- Silent mode now shows a small status dot in a screen corner instead of beeping: gray = idle/stopped, green = running, red = problem.
+  Ctrl+Alt+Q removes the dot, starting `Start_MUTHU_AI_Silent.bat` again brings it back. Click-through, never takes focus.
+  New settings `silent_dot`, `dot_corner`, `dot_size`; removed `silent_beeps`. Failed start = red dot for ~10 s (or a message box on Windows with no PySide6).
+- Tamil and Tanglish: new setting `ocr_lang` (default "eng+tam"; missing `tam.traineddata` falls back to English quietly and menu 3 reports it).
+  Planner prompt now explains Tamil / Tanglish and defaults files to `workspace/`.
+- Bug fix: the duplicate-instruction fingerprint dropped every non-Latin letter, so ALL Tamil-script instructions looked identical and only the
+  first one would ever run. It now keeps letters, digits and marks of every script.
+- Fix: `alt+ctrl+m` and `ctrl+alt+m` are the same chord (was treated as different).
+
 ## [0.11.0] - silent mode
 - Silent mode for the pendrive use case: `Start_MUTHU_AI_Silent.bat` (no window, no console), `Stop_MUTHU_AI.bat`, `python app.py --silent`.
   Feedback = beeps (Windows) + `logs/silent.log` + `logs/last_result.txt`. One copy at a time. Delete/overwrite/replace are refused (it cannot ask).

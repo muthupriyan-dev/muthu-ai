@@ -200,19 +200,19 @@ class UiController:
 
 class LazyScanner:
     """Builds the OCR scanner on first use, so a missing Tesseract shows up in the log instead of blocking startup."""
-    def __init__(self, app_root, monitor=0):
-        self.app_root, self.monitor, self._scanner = app_root, monitor, None
+    def __init__(self, app_root, monitor=0, lang="eng"):
+        self.app_root, self.monitor, self.lang, self._scanner = app_root, monitor, lang, None
     def scan(self, image=None):
         if self._scanner is None:
             from screen_scanner.scanner import ScreenScanner
-            self._scanner = ScreenScanner(self.app_root, monitor=self.monitor)
+            self._scanner = ScreenScanner(self.app_root, monitor=self.monitor, lang=self.lang)
         return self._scanner.scan(image) if image is not None else self._scanner.scan()
 
 def build_controller(cfg, app_root, system_report, scanner=None, typer=None, listener_factory=None):
     from automation.hotkeys import HotkeyManager
     from automation.service import build_pipeline
     broker = ConfirmBroker(cfg["confirm_timeout_seconds"])
-    scanner = scanner or LazyScanner(app_root, cfg["capture_monitor"])
+    scanner = scanner or LazyScanner(app_root, cfg["capture_monitor"], cfg["ocr_lang"])
     pipeline, lazy, reason = build_pipeline(cfg, app_root, system_report, confirm=broker, typer=typer, scanner=scanner)
     broker.cancel = pipeline.cancel
     ctl = UiController(pipeline, broker, lazy, None, cfg, reason)

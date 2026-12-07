@@ -111,7 +111,7 @@ _PKGS = [("numpy", "numpy", "numpy"), ("opencv", "cv2", "opencv-python-headless"
 _OPTIONAL = {"psutil"}
 
 def readiness(root, cfg=None, probe=module_available, version=None, ram_gb=None, backends=None, tesseract=None,
-              filesystem=None, display=None):
+              filesystem=None, display=None, ocr_langs=None):
     """Returns a list of Check. Every external lookup is injectable so tests need no real tools."""
     from core import system_check
     from ai_engine import factory, model_selector
@@ -135,6 +135,14 @@ def readiness(root, cfg=None, probe=module_available, version=None, ram_gb=None,
     tess = tesseract if tesseract is not None else system_check.find_tesseract(root)
     out.append(Check("tesseract", bool(tess), tess or "not found",
                      "" if tess else "Put Tesseract in tools/tesseract/ (tesseract.exe + tessdata/eng.traineddata) or install it."))
+    if tess:
+        from screen_scanner import ocr
+        want = cfg.get("ocr_lang", "eng+tam")
+        have = ocr_langs if ocr_langs is not None else ocr.available_languages(root, tess)
+        usable, missing = ocr.resolve_languages(want, have)
+        out.append(Check("ocr languages", not missing, f"reading: {usable}" + (f"  (missing: {', '.join(missing)})" if missing else ""),
+                         f"Copy {', '.join(m + '.traineddata' for m in missing)} (from the tessdata_fast list) into tools/tesseract/tessdata/, "
+                         "or set \"ocr_lang\": \"eng\" if you do not need it.", "optional"))
     be = backends if backends is not None else factory.detect_backends(root)
     out.append(Check("ai backend", bool(be.get("server") or be.get("python")),
                      f"llama-server={'yes' if be.get('server') else 'no'}, llama-cpp-python={'yes' if be.get('python') else 'no'}",
@@ -160,8 +168,8 @@ def readiness(root, cfg=None, probe=module_available, version=None, ram_gb=None,
                      else "OFF - only the USB's workspace/ folder is usable", "", "info"))
     return out
 
-def blockers(checks, mode):
-    needed = set(NEEDS.get(mode, []))
+def blockers(checks, mode, extra=()):
+    needed = set(NEEDS.get(mode, [])) | set(extra)
     return [c for c in checks if c.name in needed and not c.ok]
 
 def render(checks):

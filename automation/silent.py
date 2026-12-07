@@ -1,12 +1,14 @@
 """Silent mode: no window, no console. Start once (Start_MUTHU_AI_Silent.bat), then use the hotkeys:
    run hotkey = scan screen and run <<< instructions >>>     stop hotkey = stop the current work only
    quit hotkey = close MUTHU AI completely (needed before you can eject the pendrive)
-Feedback = beeps (see feedback.py) + logs/silent.log + logs/last_result.txt.
+Feedback = a small status dot in a screen corner (dot.py: gray idle, green running, red problem) + logs/silent.log + logs/last_result.txt.
 Nothing can ask you a question in silent mode, so delete / overwrite / replace are REFUSED here."""
 import os, sys, threading, time, traceback
 from pathlib import Path
+from types import SimpleNamespace
 
-from .feedback import Beeper, SilentFeedback
+from .dot import DotModel, GRAY, RED, make_indicator, native_error_box
+from .feedback import SilentFeedback
 from .service import build_service
 from .hotkeys import HotkeyError
 
@@ -76,7 +78,7 @@ class SingleInstance:
         self._handle = self._fd = None
 
 def run_silent(cfg, app_root, system_report, listener_factory=None, scanner=None, typer=None, engine_factory=None,
-               beeper=None, readiness_fn=None, redirect_output=True, quit_event=None, instance=None):
+               indicator=None, readiness_fn=None, redirect_output=True, quit_event=None, instance=None, error_box=None):
     """Returns an exit code: 0 closed normally, 2 could not start, 3 already running."""
     app_root = Path(app_root)
     logs = app_root / cfg.get("logs_dir", "logs")
@@ -87,37 +89,47 @@ def run_silent(cfg, app_root, system_report, listener_factory=None, scanner=None
             sys.stdout = sys.stderr = stream
         except OSError:
             pass
-    beeper = beeper or Beeper(enabled=bool(cfg.get("silent_beeps", True)))
+    indicator = indicator or make_indicator(cfg)
+    if getattr(indicator, "reason", ""):
+        log(f"status dot unavailable: {indicator.reason}")
+    model = DotModel()
+    if hasattr(indicator, "model"):
+        indicator.model = model
     instance = instance or SingleInstance(logs / "silent.lock")
     quit_event = quit_event or threading.Event()
     pid_file = logs / "silent.pid"
+    show_error = error_box or native_error_box
+
+    def fail(text, seconds=10):
+        """Red dot for a few seconds; with no dot at all (Windows) a plain message box, so a failed start is never invisible."""
+        log(text)
+        indicator.flash(RED, seconds)
+        if not indicator.visible:
+            show_error(text)
+
     service, started = None, False
     try:
         if not instance.acquire():
-            log("MUTHU AI is already running (only one copy at a time). Use the quit hotkey or Stop_MUTHU_AI.bat first.")
-            beeper.play("busy")
+            fail("MUTHU AI is already running (only one copy at a time). Use the quit hotkey or Stop_MUTHU_AI.bat first.", 3)
             return 3
         try:
             from core import launcher
             checks = (readiness_fn or (lambda: launcher.readiness(app_root, cfg)))()
-            bad = launcher.blockers(checks, "silent")
+            bad = launcher.blockers(checks, "silent", extra=("pyside6",) if cfg.get("silent_dot", True) else ())
             if bad:
-                log("Cannot start. Missing:")
-                for c in bad:
-                    log(f"  - {c.name}: {c.detail}  | fix: {c.fix}")
-                beeper.play("startup_error")
+                lines = ["Cannot start. Missing:"] + [f"  - {c.name}: {c.detail}  | fix: {c.fix}" for c in bad]
+                fail("\n".join(lines))
                 return 2
-            feedback = SilentFeedback(beeper, log, logs / "last_result.txt")
+            feedback = SilentFeedback(log, logs / "last_result.txt", model, indicator)
             holder = {}
             def on_run():
                 try:
                     rep = holder["pipeline"].run_once()
                     if rep.status == "busy":
-                        log(rep.message)
-                        beeper.play("busy")
-                except Exception as e:           # never let a hotkey thread die silently without a trace
+                        log(rep.message)          # the dot is already green: the earlier run is still going
+                except Exception as e:           # never let a hotkey thread die without a trace
                     log(f"run failed: {type(e).__name__}")
-                    beeper.play("fail")
+                    indicator.push(model.on_event("finished", {"report": SimpleNamespace(status="error")}))
             service, reason = build_service(cfg, app_root, system_report, listener_factory=listener_factory,
                                             listeners=[feedback], on_run=on_run, console=False,
                                             extra_hotkeys={cfg["quit_hotkey"]: quit_event.set},
@@ -126,29 +138,27 @@ def run_silent(cfg, app_root, system_report, listener_factory=None, scanner=None
             service.start()
             started = True
         except HotkeyError as e:
-            log(f"Hotkeys could not start: {e}")
-            beeper.play("startup_error")
+            fail(f"Hotkeys could not start: {e}")
             return 2
         except Exception as e:
-            log(f"Could not start: {type(e).__name__}: {e}")
+            fail(f"Could not start: {type(e).__name__}: {e}")
             log(traceback.format_exc(limit=3))
-            beeper.play("startup_error")
             return 2
         try:
             pid_file.write_text(str(os.getpid()))
         except OSError:
             pass
+        indicator.show(GRAY)
         log(f"MUTHU AI ready (silent). typing={reason}. run={cfg['hotkey']} stop={cfg['emergency_stop_hotkey']} quit={cfg['quit_hotkey']}")
-        beeper.play("ready")
-        quit_event.wait()
+        indicator.run_until(quit_event)            # the dot lives until the quit hotkey is pressed
         return 0
     finally:
-        if started:                               # a failed start must not announce "stopped" / "closed"
+        if started:
             try: service.stop()
             except Exception: pass
             log("MUTHU AI closed.")
-            beeper.play("quit")
         try: pid_file.unlink()
         except OSError: pass
         instance.release()
-        beeper.close()
+        try: indicator.close()
+        except Exception: pass

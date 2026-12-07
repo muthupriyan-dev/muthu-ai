@@ -5,7 +5,8 @@ from unittest import mock
 
 import release_check as rc
 from automation import HotkeyManager, HotkeyError, parse_hotkey
-from automation.feedback import Beeper, SilentFeedback, PATTERNS
+from automation.dot import (DotModel, NullIndicator, Update, corner_position, make_indicator, native_error_box, COLORS, GRAY, GREEN, RED, CORNERS)
+from automation.feedback import SilentFeedback
 from automation.service import build_service
 from automation.silent import SingleInstance, SilentLog, run_silent, MUTEX_NAME
 from config import settings
@@ -20,59 +21,96 @@ P, act, CREATE, FakeScanner, FakeTyper = t7.P, t7.act, t7.CREATE, t7.FakeScanner
 class LoadableMock(MockEngine):
     def load(self): pass
 
-class NameBeeper:
-    def __init__(self): self.names = []
-    def play(self, name): self.names.append(name)
-    def close(self): pass
+class FakeIndicator:
+    """Records what the dot would do. visible=True means a real dot exists (so no message box is needed)."""
+    def __init__(self, visible=True):
+        self.visible, self.model, self.events = visible, None, []
+    def show(self, color=GRAY): self.events.append(("show", color))
+    def push(self, update):
+        self.events.append(("push", update.color, update.delay))
+        if self.model is not None: self.model.commit(update)
+    def flash(self, color, seconds): self.events.append(("flash", color, seconds))
+    def run_until(self, event): event.wait()
+    def close(self): self.events.append(("close",))
+    @property
+    def colors(self): return [e[1] for e in self.events if e[0] in ("show", "push", "flash")]
 
 def rep(status, text="report text"):
     return SimpleNamespace(status=status, render=lambda: text)
 
-class TestBeeper(unittest.TestCase):
-    def test_pattern_played_in_order(self):
-        calls = []; b = Beeper(player=lambda f, ms: calls.append((f, ms)), threaded=False, sleep=lambda s: None)
-        b.play("success"); self.assertEqual(calls, PATTERNS["success"])
-    def test_unknown_disabled_and_no_player(self):
-        calls = []
-        Beeper(player=lambda f, m: calls.append(1), threaded=False).play("nope")
-        Beeper(player=lambda f, m: calls.append(1), enabled=False, threaded=False).play("ack")
-        self.assertEqual(calls, [])
-        self.assertFalse(Beeper(player=None, enabled=True, threaded=False).enabled if os.name != "nt" else False)   # no sound backend = silent
-    def test_sound_device_failure_never_raises(self):
-        def boom(f, ms): raise RuntimeError("Failed to beep")
-        Beeper(player=boom, threaded=False, sleep=lambda s: None).play("fail")
-    def test_threaded_queue_keeps_order_and_drains(self):
-        calls = []; b = Beeper(player=lambda f, ms: calls.append(f), sleep=lambda s: None)
-        b.play("ack"); b.play("busy"); b.play("quit"); b.drain()
-        self.assertEqual(calls, [f for n in ("ack", "busy", "quit") for f, _ in PATTERNS[n]])
-        b.close(); b.close()
-    def test_patterns_are_all_distinct(self):
-        seen = [tuple(p) for p in PATTERNS.values()]
-        self.assertEqual(len(seen), len(set(seen)))
+class Clock:
+    def __init__(self): self.t = 100.0
+    def __call__(self): return self.t
+
+class TestDotModel(unittest.TestCase):
+    def setUp(self): self.clock = Clock(); self.m = DotModel(0.8, self.clock)
+    def fin(self, status): return self.m.on_event("finished", {"report": rep(status)})
+    def test_run_makes_green_then_gray_after_a_visible_blink(self):
+        up = self.m.on_event("started"); self.assertEqual((up.color, up.delay), (GREEN, 0)); self.assertTrue(self.m.commit(up))
+        self.clock.t += 0.3; done = self.fin("ok")
+        self.assertEqual(done.color, GRAY); self.assertAlmostEqual(done.delay, 0.5)        # stays green 0.8 s in total
+        self.clock.t += 5; up2 = self.m.on_event("started"); self.m.commit(up2); self.clock.t += 5
+        self.assertEqual(self.fin("nothing").delay, 0)                                        # long run: no extra wait
+    def test_problems_are_red_immediately(self):
+        self.m.commit(self.m.on_event("started"))
+        for status in ("failed", "partial", "error"):
+            up = self.fin(status); self.assertEqual((up.color, up.delay), (RED, 0), status)
+    def test_ok_nothing_and_stopped_are_gray(self):
+        for status in ("ok", "nothing", "stopped"):
+            self.assertEqual(self.fin(status).color, GRAY, status)
+    def test_stop_key_is_gray_at_once(self):
+        self.m.commit(self.m.on_event("started")); up = self.m.on_event("stop_requested")
+        self.assertEqual((up.color, up.delay), (GRAY, 0))
+    def test_red_stays_until_the_next_run_or_stop(self):
+        self.m.commit(self.m.on_event("started")); self.m.commit(self.fin("failed")); self.assertEqual(self.m.color, RED)
+        self.assertIsNone(self.m.on_event("scanned", {"found": 0, "new": 0}))                 # other events do not change the dot
+        self.m.commit(self.m.on_event("started")); self.assertEqual(self.m.color, GREEN)
+        self.m.commit(self.m.on_event("stop_requested")); self.assertEqual(self.m.color, GRAY)
+    def test_old_delayed_update_cannot_override_a_newer_one(self):
+        self.m.commit(self.m.on_event("started")); late_gray = self.fin("ok")                  # would turn gray in 0.8 s ...
+        new_green = self.m.on_event("started")                                                 # ... but a new run starts first
+        self.assertFalse(self.m.commit(late_gray)); self.assertTrue(self.m.commit(new_green)); self.assertEqual(self.m.color, GREEN)
+    def test_three_distinct_colours(self):
+        self.assertEqual(len({COLORS[GRAY], COLORS[GREEN], COLORS[RED]}), 3)
+
+class TestCornerAndIndicators(unittest.TestCase):
+    def test_corner_positions(self):
+        g = (0, 0, 1920, 1040)
+        self.assertEqual(corner_position("top-left", g, 18, 6), (6, 6)); self.assertEqual(corner_position("top-right", g, 18, 6), (1896, 6))
+        self.assertEqual(corner_position("bottom-left", g, 18, 6), (6, 1016)); self.assertEqual(corner_position("bottom-right", g, 18, 6), (1896, 1016))
+        self.assertEqual(corner_position("bottom-right", (1920, 0, 1280, 720), 10, 5), (3185, 705))     # second monitor offset
+        self.assertEqual(set(CORNERS), {"top-left", "top-right", "bottom-left", "bottom-right"})
+    def test_null_indicator_is_harmless_and_make_indicator_respects_setting(self):
+        n = NullIndicator("why"); n.show(); n.push(Update(GREEN, 0, 1)); n.flash(RED, 1); n.close(); ev = threading.Event(); ev.set(); n.run_until(ev)
+        self.assertFalse(n.visible)
+        self.assertIsInstance(make_indicator({"silent_dot": False}), NullIndicator)
+        with mock.patch.dict(sys.modules, {"ui.dot_qt": None}):                                # PySide6 layer cannot be imported
+            ind = make_indicator({"silent_dot": True}); self.assertIsInstance(ind, NullIndicator); self.assertIn("no dot", ind.reason)
+    def test_native_error_box_only_on_windows(self):
+        u = mock.Mock(); native_error_box("x", "posix", u); u.MessageBoxW.assert_not_called()
+        native_error_box("problem " * 200, "nt", u); args = u.MessageBoxW.call_args[0]
+        self.assertEqual(args[2], "MUTHU AI"); self.assertLessEqual(len(args[1]), 600)
+        native_error_box("x", "nt", mock.Mock(MessageBoxW=mock.Mock(side_effect=OSError)))      # never raises
 
 class TestFeedback(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp()); self.logs = []; self.b = NameBeeper()
-        self.fb = SilentFeedback(self.b, self.logs.append, self.tmp / "last_result.txt")
+        self.tmp = Path(tempfile.mkdtemp()); self.logs = []; self.ind = FakeIndicator(); self.model = DotModel(0.8)
+        self.ind.model = self.model; self.fb = SilentFeedback(self.logs.append, self.tmp / "last_result.txt", self.model, self.ind)
     def tearDown(self): shutil.rmtree(self.tmp, ignore_errors=True)
-    def test_status_to_beep(self):
-        for status, beep in (("ok", "success"), ("nothing", "nothing"), ("partial", "fail"), ("failed", "fail"), ("error", "fail"), ("stopped", "stopped")):
-            self.b.names.clear(); self.fb("started", {}); self.fb("finished", {"report": rep(status)})
-            self.assertEqual(self.b.names, ["ack", beep], status)
-    def test_stop_key_beeps_once_not_twice(self):
+    def test_events_drive_the_dot(self):
+        self.fb("started", {}); self.fb("scanned", {"found": 1, "new": 1}); self.fb("finished", {"report": rep("ok")})
+        self.assertEqual(self.ind.colors, [GREEN, GRAY])
+        self.fb("started", {}); self.fb("finished", {"report": rep("failed")}); self.assertEqual(self.ind.colors[-2:], [GREEN, RED])
+    def test_stop_key(self):
         self.fb("started", {}); self.fb("stop_requested", {}); self.fb("finished", {"report": rep("stopped")})
-        self.assertEqual(self.b.names, ["ack", "stopped"])
-        self.b.names.clear(); self.fb("started", {}); self.fb("finished", {"report": rep("stopped")})        # flag resets each run
-        self.assertEqual(self.b.names, ["ack", "stopped"])
+        self.assertEqual(self.ind.colors, [GREEN, GRAY, GRAY])
     def test_last_result_and_log(self):
         self.fb("scanned", {"found": 2, "new": 1}); self.fb("planning", {"instruction": "make a"}); self.fb("executing", {"summary": "s"})
         self.fb("finished", {"report": rep("ok", "[OK] done")})
         self.assertIn("[OK] done", (self.tmp / "last_result.txt").read_text()); self.assertEqual(len(self.logs), 4)
     def test_unwritable_last_result_is_ignored(self):
-        fb = SilentFeedback(self.b, self.logs.append, self.tmp / "no" / "such" / "dir.txt")
-        fb("finished", {"report": rep("ok")}); self.assertEqual(self.b.names, ["success"])
-    def test_stop_while_idle_still_beeps(self):
-        self.fb("stop_requested", {}); self.assertEqual(self.b.names, ["stopped"])
+        fb = SilentFeedback(self.logs.append, self.tmp / "no" / "such" / "dir.txt", self.model, self.ind)
+        fb("finished", {"report": rep("ok")}); self.assertEqual(self.ind.colors, [GRAY])
 
 class TestSingleInstance(unittest.TestCase):
     def setUp(self): self.tmp = Path(tempfile.mkdtemp())
@@ -110,7 +148,7 @@ class TestHotkeyExtras(unittest.TestCase):
     def test_default_settings_are_three_distinct_valid_hotkeys(self):
         combos = {parse_hotkey(settings.DEFAULTS[k]) for k in ("hotkey", "emergency_stop_hotkey", "quit_hotkey")}
         self.assertEqual(len(combos), 3); self.assertEqual(settings.DEFAULTS["emergency_stop_hotkey"], "ctrl+alt+n")
-        self.assertIs(settings.DEFAULTS["silent_beeps"], True)
+        self.assertIs(settings.DEFAULTS["silent_dot"], True); self.assertNotIn("silent_beeps", settings.DEFAULTS)
     def test_win_keys_are_accepted_by_syntax_but_documented_as_unsupported(self):
         parse_hotkey("win+m")                                             # syntax is fine ...
         self.assertIn("NOT used", (ROOT / "docs" / "USER_GUIDE.md").read_text())   # ... but the guide says why not to
@@ -125,7 +163,7 @@ class SilentBase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()).resolve(); self.app = self.tmp / "app"; self.app.mkdir()
         self.cfg = {**settings.DEFAULTS, "typing_backend": "none"}; self.rep = {"ram_available_gb": 8.0, "cpu_cores": 4}
-        self.beeper, self.mapping, self.quit, self.code = NameBeeper(), {}, threading.Event(), []
+        self.ind, self.boxes, self.mapping, self.quit, self.code = FakeIndicator(), [], {}, threading.Event(), []
         self.ok_checks = lambda: [L.Check(n, True, "ok") for n in L.NEEDS["silent"]]
     def tearDown(self):
         self.quit.set()
@@ -133,46 +171,55 @@ class SilentBase(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
     def factory(self, mapping): self.mapping.update(mapping); return FakeListener(mapping)
     def start(self, engine, scanner, typer=None, **kw):
-        kw.setdefault("readiness_fn", self.ok_checks)
+        kw.setdefault("readiness_fn", self.ok_checks); kw.setdefault("indicator", self.ind)
         self.thread = threading.Thread(target=lambda: self.code.append(run_silent(
             self.cfg, self.app, self.rep, listener_factory=self.factory, scanner=scanner, typer=typer, engine_factory=lambda: engine,
-            beeper=self.beeper, redirect_output=False, quit_event=self.quit, **kw)), daemon=True)
+            redirect_output=False, quit_event=self.quit, error_box=self.boxes.append, **kw)), daemon=True)
         self.thread.start()
-        return self.wait(lambda: "ready" in self.beeper.names or self.code)
+        return self.wait(lambda: ("show", GRAY) in self.ind.events or self.code)
     def wait(self, cond, secs=5):
         for _ in range(int(secs / 0.01)):
             if cond(): return True
             time.sleep(0.01)
         return False
     def key(self, name): return parse_hotkey(self.cfg[name])
-    def press_run(self, expect_names):
-        before = len(self.beeper.names); self.mapping[self.key("hotkey")]()
-        self.assertTrue(self.wait(lambda: len(self.beeper.names) >= before + expect_names), self.beeper.names)
+    def press_run(self, final_color=GRAY):
+        n = len(self.ind.colors); self.mapping[self.key("hotkey")]()
+        self.assertTrue(self.wait(lambda: len(self.ind.colors) >= n + 2 and self.ind.colors[-1] == final_color), self.ind.events)
     @property
     def logs(self): return self.app / "logs"
     @property
     def ws(self): return self.app / "workspace"
+    def log_text(self): return (self.logs / "silent.log").read_text()
 
 class TestRunSilent(SilentBase):
     def test_full_session_run_stop_quit(self):
         self.assertTrue(self.start(LoadableMock(P(CREATE("s.txt", "Hi"))), FakeScanner("// <<< make s.txt with Hi >>>")))
-        self.assertEqual(self.beeper.names, ["ready"])
-        self.press_run(2); self.assertEqual(self.beeper.names, ["ready", "ack", "success"])
+        self.assertEqual(self.ind.events, [("show", GRAY)])                                       # gray = ready, listening
+        self.press_run()
+        self.assertEqual(self.ind.colors, [GRAY, GREEN, GRAY]); gray_push = self.ind.events[-1]
+        self.assertGreater(gray_push[2], 0)                                                       # a fast run still blinks green for a moment
         self.assertEqual((self.ws / "s.txt").read_text(), "Hi")
-        self.assertIn("[OK]", (self.logs / "last_result.txt").read_text()); self.assertIn("scan started", (self.logs / "silent.log").read_text())
-        self.press_run(2); self.assertEqual(self.beeper.names[-2:], ["ack", "nothing"])           # same screen: nothing new
+        self.assertIn("[OK]", (self.logs / "last_result.txt").read_text()); self.assertIn("scan started", self.log_text())
+        self.press_run(); self.assertEqual(self.ind.colors[-3:], [GRAY, GREEN, GRAY])             # same screen: nothing new, still no red
         self.assertTrue((self.logs / "silent.pid").exists())
-        self.mapping[self.key("emergency_stop_hotkey")](); self.assertEqual(self.beeper.names[-1], "stopped")
-        self.press_run(0 + 2)                                                                       # still listening after stop
+        n = len(self.ind.colors); self.mapping[self.key("emergency_stop_hotkey")]()
+        self.assertEqual(self.ind.colors[n:], [GRAY])                                             # stop key: gray at once
+        self.press_run()                                                                          # still listening after stop
         self.mapping[self.key("quit_hotkey")](); self.thread.join(3)
-        self.assertEqual(self.code, [0]); self.assertEqual(self.beeper.names[-1], "quit"); self.assertFalse((self.logs / "silent.pid").exists())
+        self.assertEqual(self.code, [0]); self.assertEqual(self.ind.events[-1], ("close",)); self.assertFalse((self.logs / "silent.pid").exists())
+        self.assertIn("MUTHU AI closed", self.log_text())
+    def test_problem_turns_the_dot_red_until_next_run(self):
+        self.start(LoadableMock(P(act("read_file", path="missing.txt")), P(CREATE("ok.txt"))), FakeScanner("<<< read missing >>> ", "<<< make ok.txt >>>"))
+        self.press_run(final_color=RED); self.assertEqual(self.ind.colors[-1], RED)
+        self.press_run(final_color=GRAY); self.assertEqual(self.ind.colors[-2:], [GREEN, GRAY])   # a good run clears the red
     def test_delete_is_refused_in_silent_mode(self):
         self.ws.mkdir(parents=True); (self.ws / "a.txt").write_text("keep")
         self.cfg["service_confirm"] = "console"                    # even if the user asked for console prompts
         self.start(LoadableMock(P(act("delete_file", path="a.txt"))), FakeScanner("<<< delete a.txt >>>"))
-        self.press_run(2)
-        self.assertEqual(self.beeper.names[-1], "fail"); self.assertTrue((self.ws / "a.txt").exists())
-        self.assertIn("declined", (self.logs / "last_result.txt").read_text().lower() + (self.logs / "silent.log").read_text().lower())
+        self.press_run(final_color=RED)
+        self.assertTrue((self.ws / "a.txt").exists())
+        self.assertIn("declined", (self.logs / "last_result.txt").read_text().lower() + self.log_text().lower())
     def test_build_service_without_console_never_prompts(self):
         svc, _ = build_service({**self.cfg, "service_confirm": "console"}, self.app, self.rep, listener_factory=lambda m: FakeListener(m),
                                scanner=FakeScanner("x"), console=False)
@@ -184,38 +231,73 @@ class TestRunSilent(SilentBase):
         with mock.patch("automation.silent.build_service", spy):
             self.assertTrue(self.start(LoadableMock(), FakeScanner("x")))
         self.assertIs(seen["console"], False); self.assertEqual(list(seen["extra_hotkeys"]), [self.cfg["quit_hotkey"]])
-    def test_busy_second_press(self):
+    def test_busy_second_press_keeps_green(self):
         gate = threading.Event()
         self.start(LoadableMock(P(CREATE("s.txt"))), FakeScanner("<<< make s.txt >>>", gate=gate))
         self.mapping[self.key("hotkey")]()
-        self.assertTrue(self.wait(lambda: "ack" in self.beeper.names))
-        self.mapping[self.key("hotkey")](); self.assertTrue(self.wait(lambda: "busy" in self.beeper.names))
-        self.assertIn("Already working", (self.logs / "silent.log").read_text()); gate.set()
-        self.assertTrue(self.wait(lambda: "success" in self.beeper.names))
-    def test_missing_pieces_stop_startup_with_clear_log(self):
+        self.assertTrue(self.wait(lambda: GREEN in self.ind.colors))
+        self.mapping[self.key("hotkey")](); self.assertTrue(self.wait(lambda: "Already working" in self.log_text()))
+        self.assertNotIn(RED, self.ind.colors); gate.set()
+        self.assertTrue(self.wait(lambda: self.ind.colors[-1] == GRAY and len(self.ind.colors) >= 3))
+    def test_missing_pieces_show_red_and_log_the_fix(self):
         bad = lambda: [L.Check("model", False, "No model", "Copy a GGUF into models/")]
         self.start(LoadableMock(), FakeScanner("x"), readiness_fn=bad); self.thread.join(3)
-        self.assertEqual((self.code, self.beeper.names), ([2], ["startup_error"])); log = (self.logs / "silent.log").read_text()
-        self.assertIn("model", log); self.assertIn("Copy a GGUF", log); self.assertEqual(self.mapping, {})
+        self.assertEqual(self.code, [2]); self.assertIn(("flash", RED, 10), self.ind.events); self.assertEqual(self.boxes, [])   # a dot exists: no message box
+        log = self.log_text(); self.assertIn("model", log); self.assertIn("Copy a GGUF", log); self.assertEqual(self.mapping, {})
+    def test_no_dot_at_all_falls_back_to_a_message_box(self):
+        self.ind = FakeIndicator(visible=False)
+        self.start(LoadableMock(), FakeScanner("x"), readiness_fn=lambda: [L.Check("model", False, "No model", "Copy a GGUF")]); self.thread.join(3)
+        self.assertEqual(self.code, [2]); self.assertEqual(len(self.boxes), 1); self.assertIn("Copy a GGUF", self.boxes[0])
+    def test_dot_needs_pyside6_only_when_enabled(self):
+        no_qt = lambda: self.ok_checks() + [L.Check("pyside6", False, "missing", "pip install PySide6-Essentials")]
+        self.start(LoadableMock(), FakeScanner("x"), readiness_fn=no_qt); self.thread.join(3)
+        self.assertEqual(self.code, [2]); self.assertIn("pyside6", self.log_text())
+        self.ind, self.code, self.quit = FakeIndicator(), [], threading.Event(); self.cfg["silent_dot"] = False
+        self.start(LoadableMock(), FakeScanner("x"), readiness_fn=no_qt, indicator=self.ind); self.assertEqual(self.code, [])      # started fine
     def test_already_running(self):
         inst = mock.Mock(); inst.acquire.return_value = False
         self.start(LoadableMock(), FakeScanner("x"), instance=inst); self.thread.join(3)
-        self.assertEqual((self.code, self.beeper.names), ([3], ["busy"])); self.assertIn("already running", (self.logs / "silent.log").read_text())
+        self.assertEqual(self.code, [3]); self.assertIn(("flash", RED, 3), self.ind.events); self.assertIn("already running", self.log_text())
         self.assertEqual(self.mapping, {})
     def test_hotkey_listener_failure(self):
         def bad_factory(m): raise HotkeyError("Wayland blocks global hotkeys.")
         self.factory = bad_factory
         self.start(LoadableMock(), FakeScanner("x")); self.thread.join(3)
-        self.assertEqual((self.code, self.beeper.names), ([2], ["startup_error"])); self.assertIn("Wayland", (self.logs / "silent.log").read_text())
-        self.assertFalse((self.logs / "silent.pid").exists())
+        self.assertEqual(self.code, [2]); self.assertIn(("flash", RED, 10), self.ind.events); self.assertIn("Wayland", self.log_text())
+        self.assertFalse((self.logs / "silent.pid").exists()); self.assertNotIn("MUTHU AI closed", self.log_text())
     def test_unexpected_startup_error_is_logged(self):
         self.factory = lambda m: (_ for _ in ()).throw(RuntimeError("boom"))
         self.start(LoadableMock(), FakeScanner("x")); self.thread.join(3)
-        self.assertEqual(self.code, [2]); self.assertIn("boom", (self.logs / "silent.log").read_text())
+        self.assertEqual(self.code, [2]); self.assertIn("boom", self.log_text())
     def test_typing_goes_to_cursor(self):
         t = FakeTyper()
         self.start(LoadableMock(P(act("type_text", text="hello"))), FakeScanner("<<< type hello >>>"), typer=t)
-        self.press_run(2); self.assertEqual(t.typed, ["hello"])
+        self.press_run(); self.assertEqual(t.typed, ["hello"])
+    def test_settings_for_the_dot_are_validated(self):
+        self.assertEqual(settings.check_user_settings({"dot_corner": "top-left", "dot_size": 24, "silent_dot": False}), ([], []))
+        for bad in ({"dot_corner": "middle"}, {"dot_size": 5}, {"dot_size": 65}, {"silent_dot": "yes"}):
+            self.assertTrue(settings.check_user_settings(bad)[0], bad)
+
+class TestDotQtSmoke(unittest.TestCase):
+    """ui/dot_qt.py against a FAKE PySide6: proves our wiring, not that real Qt accepts every call."""
+    def setUp(self):
+        from tests import fake_pyside
+        self.restore = fake_pyside.install()
+        import importlib; self.qt = importlib.import_module("ui.dot_qt")
+        self.ind = self.qt.QtDotIndicator("top-right", 20); self.model = DotModel(0.8); self.ind.model = self.model
+        self.shown = []; self.ind.widget.set_color = self.shown.append
+    def tearDown(self): self.restore()
+    def test_updates_reach_the_widget_and_stale_ones_are_dropped(self):
+        self.ind.show(GRAY)
+        older = self.model.on_event("started"); newer = self.model.on_event("stop_requested")
+        self.ind.push(older); self.assertEqual(self.shown[-1:], [GRAY])                           # show(GRAY) only: the older update is stale
+        self.ind.push(newer); self.assertEqual(self.shown[-1], GRAY)
+        self.ind.push(self.model.on_event("started")); self.assertEqual(self.shown[-1], GREEN)
+        done = self.model.on_event("finished", {"report": rep("ok")})                             # delayed gray (QTimer stub fires at once)
+        self.ind.push(done); self.assertEqual(self.shown[-1], GRAY)
+    def test_run_until_flash_and_close(self):
+        ev = threading.Event(); ev.set(); self.ind.run_until(ev); self.ind.flash(RED, 2); self.ind.close()
+        self.assertTrue(self.ind.visible); self.assertEqual(self.shown[-1], RED)
 
 class TestSilentLog(unittest.TestCase):
     def test_log_lines_and_rotation(self):

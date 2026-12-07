@@ -12,7 +12,7 @@ launchers were never run. Do this ONCE on a real PC (Windows first). When every 
 4. [ ] Run it again: "Nothing new to do".
 5. [ ] Menu option **1** (window): status changes while it works; log shows the steps.
 6. [ ] Hotkey: click into Notepad, write `<<< write a C program to add two numbers >>>`, press ctrl+alt+m. Code is typed at the cursor.
-7. [ ] Same with Tamil text typed by hand into the instruction: `<<< create a file named tamil.txt with the text வணக்கம் >>>`. File content is correct.
+7. [ ] Tamil is tested in step 26 (it needs `tam.traineddata` first).
 8. [ ] Emergency stop: start a long instruction, press ctrl+alt+n. The work stops, window shows Stopped, and the next ctrl+alt+m works again.
 9. [ ] `<<< delete hello.txt >>>`: a popup appears. Press Deny -> file stays. Run again, Allow -> file gone, copy in `backups/`.
 10. [ ] Let the popup time out (60 s): file stays.
@@ -23,15 +23,18 @@ launchers were never run. Do this ONCE on a real PC (Windows first). When every 
 15. [ ] Repeat steps 1-9 on Linux (X11) and/or macOS if you plan to use them.
 
 ## B2. Silent mode (Windows, the pendrive use case)
-16. [ ] Double-click `Start_MUTHU_AI_Silent.bat`: no window stays open; 3 rising beeps; `logs/silent.log` says "ready".
-17. [ ] Double-click it again: 2 very short beeps, log says "already running" (no second copy).
-18. [ ] Notepad: write `<<< create a file named s.txt with the text Hi >>>`, press ctrl+alt+m: 1 beep, then 2 rising beeps. `workspace/s.txt` exists, `logs/last_result.txt` says OK.
-19. [ ] Press ctrl+alt+m again: 1 long low beep (nothing new).
-20. [ ] Long instruction + ctrl+alt+n while it works: 2 falling beeps; then ctrl+alt+m still works.
-21. [ ] `<<< delete s.txt >>>`: 3 quick low beeps, file stays, last_result says declined (silent mode cannot ask).
-22. [ ] ctrl+alt+q: 3 falling beeps; Task Manager shows no `pythonw.exe` from the pendrive; the pendrive can be ejected. Also test `Stop_MUTHU_AI.bat`.
-23. [ ] Check Windows Security / the PC's antivirus did not block or quarantine anything.
-24. [ ] Try the idea from the notes: Win+M / Win+N are NOT supported (document what you see if you set them in `hotkey`).
+16. [ ] Double-click `Start_MUTHU_AI_Silent.bat`: no window stays open; a gray dot appears in the corner; `logs/silent.log` says "ready".
+17. [ ] Double-click it again: a red dot blinks for about 3 seconds, log says "already running" (no second dot stays, no second copy).
+18. [ ] Notepad: write `<<< create a file named s.txt with the text Hi >>>`, press ctrl+alt+m: the dot goes green, then gray. `workspace/s.txt` exists, `logs/last_result.txt` says OK.
+19. [ ] Press ctrl+alt+m again: green blink, back to gray (nothing new); not red.
+20. [ ] Long instruction + ctrl+alt+n while it works: dot turns gray at once; then ctrl+alt+m still works.
+21. [ ] `<<< delete s.txt >>>`: dot turns red, file stays, last_result says declined (silent mode cannot ask). Next ctrl+alt+m or ctrl+alt+n clears the red.
+22. [ ] Click and type "through" the dot area (move it over a button with `dot_corner`): clicks and typing are not blocked, focus does not change.
+23. [ ] ctrl+alt+q: the dot disappears; Task Manager shows no `pythonw.exe` from the pendrive; the pendrive can be ejected. Start again: the dot is back. Also test `Stop_MUTHU_AI.bat`.
+24. [ ] Check Windows Security / the PC's antivirus did not block or quarantine anything. Try a full-screen app or video: is the dot still visible or does it hide?
+25. [ ] Win+M / Win+N are NOT supported (document what you see if you set them in `hotkey`).
+26. [ ] Tamil: copy `tam.traineddata` into `tools/tesseract/tessdata/`, menu 3 shows "reading: eng+tam". Write `<<< create a file named tamil.txt with the text வணக்கம் >>>` on screen and run it. Note whether the file name and text are right, and whether `<<< >>>` are still found (Tamil mode could misread the delimiters; if so set `"ocr_lang": "eng"`).
+27. [ ] Tanglish: `<<< oru file create pannu notes.txt la Vanakkam nu eludhu >>>` creates `workspace/notes.txt` with Vanakkam. Note the model size you used.
 
 ## C. Known accepted limits (see docs/SECURITY.md)
 - Text on screen is an input. Typing goes to the focused window. Decide whether `confirm_type_text` should be true for you.

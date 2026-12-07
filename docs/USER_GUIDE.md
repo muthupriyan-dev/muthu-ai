@@ -28,23 +28,30 @@ Stop the current work: **ctrl+alt+n** (MUTHU AI keeps listening). Windows keys l
 `workspace/` your files - `backups/` copies made before destructive changes - `logs/actions.jsonl` what was done - `config/user_settings.json` your settings.
 
 ## Silent mode (no window, no console) - for a pendrive on any PC
-1. Plug in the pendrive. **Double-click `Start_MUTHU_AI_Silent.bat` once.** Nothing is shown; you hear 3 rising beeps when it is ready
-   (a pendrive cannot start itself: Windows blocks auto-run on purpose).
+1. Plug in the pendrive. **Double-click `Start_MUTHU_AI_Silent.bat` once.** No window opens: a small **gray dot** appears in the
+   bottom-right corner of the screen (a pendrive cannot start itself: Windows blocks auto-run on purpose).
 2. Write your instruction on screen, for example as a comment in your editor: `// <<< write C code to add two numbers >>>`,
    click where the code should go, press **ctrl+alt+m**.
-3. **ctrl+alt+n** stops the work that is running now. **ctrl+alt+q** closes MUTHU AI completely: do this before you eject the pendrive
-   (or double-click `Stop_MUTHU_AI.bat`).
+3. **ctrl+alt+n** stops the work that is running now. **ctrl+alt+q** closes MUTHU AI completely and the dot disappears: do this
+   before you eject the pendrive (or double-click `Stop_MUTHU_AI.bat`). Double-click `Start_MUTHU_AI_Silent.bat` again and the dot is back.
 
-| Sound | Meaning |
+| Dot | Meaning |
 |---|---|
-| 1 short high beep | key received, scanning |
-| 2 rising beeps | done |
-| 1 long low beep | nothing to do (no `<<< >>>` on screen, or already done) |
-| 3 quick low beeps | failed or blocked: read `logs/last_result.txt` |
-| 2 falling beeps | stopped |
-| 2 very short beeps | still busy with the last request |
-| 3 rising / 3 falling beeps | ready / closed |
-| 2 long low beeps | could not start: read `logs/silent.log` |
+| gray | idle / stopped: listening, nothing running |
+| green | running: scanning, thinking or working (a very quick run still blinks green for a moment) |
+| red | a problem: failed, blocked, or MUTHU AI could not start. Read `logs/last_result.txt` (or `logs/silent.log` after a failed start). It stays red until the next run or the stop key. |
 
-Silent mode cannot ask you questions, so **delete, overwrite and replace are refused** in it (the result says so). Use the window (`Start_MUTHU_AI.bat`, menu 1) for those.
-Only one copy can run at a time. Linux/macOS: `bash start_muthu_ai_silent.sh` (no beeps there; read the log files).
+The dot never takes the keyboard focus and clicks go straight through it, so it does not disturb what you type or click.
+If MUTHU AI cannot start at all, the dot shows red for about 10 seconds and then disappears (on Windows without PySide6 you get a message box instead).
+Move it with `dot_corner`, resize with `dot_size`, turn it off with `silent_dot` (docs/SETTINGS.md).
+
+Silent mode cannot ask you questions, so **delete, overwrite and replace are refused** in it (the dot turns red and the result says so). Use the window (`Start_MUTHU_AI.bat`, menu 1) for those.
+Only one copy can run at a time. Linux/macOS: `bash start_muthu_ai_silent.sh`.
+
+## Tamil and Tanglish
+- **Tanglish** (Tamil in English letters, like `<<< oru file create pannu notes.txt la Vanakkam nu eludhu >>>`) is plain Latin text: the screen reader handles it like English.
+- **Tamil script** (`<<< ஒரு கோப்பு உருவாக்கு ... >>>`) needs the Tamil language file `tam.traineddata` in `tools/tesseract/tessdata/` (setting `ocr_lang`, default "eng+tam").
+  Without it MUTHU AI still works, but only reads English letters, and menu option 3 tells you.
+- File names and text you want written can be Tamil; typing Tamil works with the default typing backend (pynput).
+- Be honest with expectations: reading the screen correctly is one thing, the small offline AI model **understanding** Tamil or Tanglish is another.
+  It has not been measured yet. If it misunderstands, write the instruction in simple English words (file names and text can still be Tamil).

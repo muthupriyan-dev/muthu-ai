@@ -24,7 +24,7 @@ def main(argv=None):
     ap.add_argument("--once-image", metavar="FILE", help="Same as --once but reads a screenshot file instead of the live screen")
     ap.add_argument("--ui", action="store_true", help="Open the MUTHU AI window (needs PySide6 and a desktop)")
     ap.add_argument("--service", action="store_true", help="Hotkey mode in a terminal (hotkeys are in settings)")
-    ap.add_argument("--silent", action="store_true", help="Silent hotkey mode: no window, no console; beeps + logs/silent.log (use Start_MUTHU_AI_Silent.bat)")
+    ap.add_argument("--silent", action="store_true", help="Silent hotkey mode: no window, no console; a status dot in a screen corner + logs/silent.log (use Start_MUTHU_AI_Silent.bat)")
     ap.add_argument("--json", action="store_true", help="Output JSON")
     ap.add_argument("--version", action="version", version=f"MUTHU AI {__version__}")
     args = ap.parse_args(argv)
