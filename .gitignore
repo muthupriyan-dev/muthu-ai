@@ -8,3 +8,4 @@ tools/
 backups/
 workspace/*
 !workspace/.gitkeep
+usb_downloads/
