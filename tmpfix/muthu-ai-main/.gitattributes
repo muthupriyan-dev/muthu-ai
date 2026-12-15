@@ -1,5 +1,0 @@
-# Launchers must keep their line endings (a CRLF .sh or an LF .bat breaks on the target OS)
-*.bat     text eol=crlf
-*.cmd     text eol=crlf
-*.sh      text eol=lf
-*.command text eol=lf
